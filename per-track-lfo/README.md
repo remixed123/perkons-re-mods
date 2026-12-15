@@ -39,5 +39,7 @@ with all four voices: the unit behaves as the factory firmware.
 * Pressing a trigger key still plays the voice, and RESET still does what it does on the
   factory firmware.
 * Restarting the sequencer restarts every LFO.
-* Groups are not saved: they last until RESET + RATE, a clear, or power-off. Kits save and
-  load the main LFO as usual.
+* Groups are saved with the pattern: saving a pattern keeps its groups (which voices,
+  and each group's RATE, WAVE, MOD LVL and SYNC), and they come back when that pattern
+  plays (queued, chained, chosen or after a bank load). A pattern saved with one LFO puts
+  every voice back on the main LFO. Kits save and load the main LFO as usual.

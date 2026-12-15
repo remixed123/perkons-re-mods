@@ -9,7 +9,10 @@
  * selection. With no trigger key held the knobs edit the selection (the stock LFO while
  * it is the main group). RESET held + turning RATE merges everything back into the main
  * group with the selection's settings; clearing a track, its automation or a pattern
- * merges back to the main group as it is. Groups live until then or power-off.
+ * merges back to the main group as it is. Groups live until then or power-off, and are
+ * saved with the pattern: saving a pattern stores them in its sidecar record (the M4
+ * host's PP.PAX, record "PTLF"), and when the playing pattern changes they come back; a
+ * pattern saved with one LFO (or without this mod) puts every voice back on it.
  * Trigger LEDs, when groups exist: dim for a voice in a group of its own, pulsing with the
  * LFO for the selection (hits and mutes show full as stock). */
 #include <stdint.h>
@@ -20,6 +23,8 @@
 #define THRESH          0.02f       /* knob travel (0..1) that counts as a turn */
 #define CATCH           0.02f       /* pot catch: the knob this close to the value takes it */
 #define LED_DIM         0x10
+#define REC_GROUPS      5           /* record: u8 group per voice, u8 selection, then */
+#define REC_SIZE        (REC_GROUPS + 7 * VOICES)   /* per group: u16 x 3 knobs, u8 sync */
 
 typedef void (*setter_t)(float value, uint8_t *lfo);
 #define fw_lfo_update   FW_CALL(SYM_lfo_update, float (*)(uint8_t *lfo))
@@ -40,6 +45,8 @@ static uint8_t armed;               /* bit i: knob i has picked up the selection
 static float anchor[3];             /* knob value when the held keys last changed */
 static uint8_t anchor_keys[3];      /* held trigger keys (bits), RESET (bit 7) at that time */
 static uint8_t turning;             /* bit i: knob i passed THRESH since */
+
+PK_AXI static uint8_t saved[FW_PATTERNS][REC_SIZE];   /* each pattern's groups; all 0: none */
 
 static uint8_t *main_lfo(void)
 {
@@ -95,9 +102,22 @@ static void select(int g)
     sel = (uint8_t)g;
 }
 
+/* group g's LFO as a copy of group src's (phase included, own sample-and-hold value, no
+ * kit storage or pot catch) */
+static void copy_lfo(int g, int src)
+{
+    uint8_t *dst = lfo[g - 1];
+    pk_copy(dst, obj(src), FW_LFO_SIZE);
+    pk_copy(wavetable[g - 1], (uint8_t *)FW_U32(obj(src) + FW_LFO_WAVETABLE), FW_LFO_WAVETABLE_SIZE);
+    FW_U32(dst + FW_LFO_WAVETABLE) = (uint32_t)(uintptr_t)wavetable[g - 1];
+    FW_U32(dst + FW_LFO_STORED) = 0;
+    FW_U8(dst + FW_LFO_CATCH) = 0;
+    for (int i = 0; i < 3; i++)
+        knob[g - 1][i] = knob_of(src, i);
+}
+
 /* the held voices `keys` as one group: an existing group that is exactly them, else a
- * group of their own, starting as a copy of the first held voice's LFO (phase included,
- * own sample-and-hold value, no kit storage or pot catch) */
+ * group of their own, starting as a copy of the first held voice's LFO */
 static int take(int keys)
 {
     for (int g = 1; g <= VOICES; g++)
@@ -113,16 +133,8 @@ static int take(int keys)
     for (int k = 1; k <= VOICES && !g; k++)
         if (!(members(k) & ~keys))
             g = k;                          /* free once they leave */
-    if (g != src) {
-        uint8_t *dst = lfo[g - 1];
-        pk_copy(dst, obj(src), FW_LFO_SIZE);
-        pk_copy(wavetable[g - 1], (uint8_t *)FW_U32(obj(src) + FW_LFO_WAVETABLE), FW_LFO_WAVETABLE_SIZE);
-        FW_U32(dst + FW_LFO_WAVETABLE) = (uint32_t)(uintptr_t)wavetable[g - 1];
-        FW_U32(dst + FW_LFO_STORED) = 0;
-        FW_U8(dst + FW_LFO_CATCH) = 0;
-        for (int i = 0; i < 3; i++)
-            knob[g - 1][i] = knob_of(src, i);
-    }
+    if (g != src)
+        copy_lfo(g, src);
     for (int v = 0; v < VOICES; v++)
         if (keys >> v & 1)
             group[v] = (uint8_t)g;
@@ -280,6 +292,121 @@ void pk_lf_reset(uint8_t *main)
 void pk_lf_rejoin(void)
 {
     merge(0);
+}
+
+/* ---- groups saved with the pattern (the host's pattern sidecar, record "PTLF") ---- */
+
+static void put16(uint8_t *b, float v)
+{
+    uint32_t x = (uint32_t)(v * 65535.0f + 0.5f);
+    b[0] = (uint8_t)x;
+    b[1] = (uint8_t)(x >> 8);
+}
+
+static float get16(const uint8_t *b)
+{
+    return (float)(b[0] | b[1] << 8) / 65535.0f;
+}
+
+uint32_t pk_lf_save(int bank, int idx, uint8_t *buf, uint32_t max)
+{
+    (void)bank;
+    if (idx < 0 || idx >= FW_PATTERNS)
+        return 0;
+    uint8_t *r = saved[idx];
+    for (int i = 0; i < REC_SIZE; i++)
+        r[i] = 0;
+    if (!grouped())
+        return 0;                           /* one LFO: no record */
+    for (int v = 0; v < VOICES; v++)
+        r[v] = group[v];
+    r[VOICES] = sel;
+    for (int g = 1; g <= VOICES; g++) {
+        if (!members(g))
+            continue;
+        uint8_t *q = r + REC_GROUPS + 7 * (g - 1);
+        for (int i = 0; i < 3; i++)
+            put16(q + 2 * i, knob[g - 1][i]);
+        q[6] = FW_U8(lfo[g - 1] + FW_LFO_SYNC);
+    }
+    if (max < REC_SIZE)
+        return 0;
+    pk_copy(buf, r, REC_SIZE);
+    return REC_SIZE;
+}
+
+void pk_lf_load(int bank, int idx, const uint8_t *rec, uint32_t len)
+{
+    (void)bank;
+    if (idx < 0 || idx >= FW_PATTERNS)
+        return;
+    uint8_t *r = saved[idx];
+    for (int i = 0; i < REC_SIZE; i++)
+        r[i] = len == REC_SIZE ? rec[i] : 0;
+    for (int v = 0; v < VOICES; v++)
+        if (r[v] > VOICES)
+            r[v] = MAIN;                    /* not a record of ours: no groups */
+}
+
+/* a record's groups: a group with the same voices as one now keeps its LFO running (its
+ * phase), the others start as copies of the main LFO; then each takes its saved knobs and
+ * SYNC. No groups in it: everyone back on the main LFO */
+static void restore(const uint8_t *r)
+{
+    int want[VOICES + 1], slot[VOICES + 1], used = 0;
+    for (int k = 0; k <= VOICES; k++)
+        want[k] = slot[k] = 0;              /* (no initialisers: they'd call memset) */
+    for (int v = 0; v < VOICES; v++)
+        if (r[v] != MAIN)
+            want[r[v]] |= 1 << v;
+    int any = 0;
+    for (int k = 1; k <= VOICES; k++)
+        any |= want[k];
+    if (!any) {
+        merge(0);
+        return;
+    }
+    for (int k = 1; k <= VOICES; k++)
+        for (int g = 1; g <= VOICES && want[k] && !slot[k]; g++)
+            if (!(used >> g & 1) && members(g) == want[k]) {
+                slot[k] = g;
+                used |= 1 << g;
+            }
+    for (int k = 1; k <= VOICES; k++) {
+        if (!want[k] || slot[k])
+            continue;
+        int g = 1;
+        while (used >> g & 1)
+            g++;
+        slot[k] = g;
+        used |= 1 << g;
+        copy_lfo(g, MAIN);
+    }
+    for (int k = 1; k <= VOICES; k++) {
+        if (!want[k])
+            continue;
+        int g = slot[k];
+        uint8_t *l = lfo[g - 1];
+        const uint8_t *q = r + REC_GROUPS + 7 * (k - 1);
+        FW_U8(l + FW_LFO_SYNC) = q[6] ? 1 : 0;
+        for (int i = 2; i >= 0; i--) {      /* RATE last: it follows SYNC */
+            knob[g - 1][i] = get16(q + 2 * i);
+            set(i, knob[g - 1][i], l);
+        }
+    }
+    for (int v = 0; v < VOICES; v++)
+        group[v] = (uint8_t)(r[v] == MAIN ? MAIN : slot[r[v]]);
+    int s = r[VOICES] <= VOICES && r[VOICES] != MAIN && want[r[VOICES]] ? slot[r[VOICES]] : MAIN;
+    select(s);
+    armed = 0;                              /* the knobs take the selection again */
+}
+
+/* host event pattern_switched: the new pattern's groups */
+void pk_lf_switched(void)
+{
+    int p = fw_pattern_of((const void *)(uintptr_t)FW_U32(SYM_switch_record + FW_SWITCH_NEW));
+    if (p >= 0)
+        restore(saved[p]);
 }
 
 /* LFO and SYNC LEDs: the first held trigger key's group, else the selection's */

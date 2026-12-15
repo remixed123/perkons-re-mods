@@ -28,7 +28,8 @@
     "v1.3.0": {
      "ram": {
       "m4code": {
-       "remixed123/perkons-re-mods:engine-shortcut/src/m4/engine_shortcut.c:code": 201
+       "remixed123/perkons-re-mods:engine-shortcut/src/m4/engine_shortcut.c:code": 201,
+       "m4host:gen/pk_host_chains.c:code": 316
       },
       "main": {
        "remixed123/perkons-re-mods:engine-shortcut/src/m4/engine_shortcut.c:.bss.eat": 4
@@ -93,10 +94,15 @@
        "remixed123/perkons-re-mods:fx-sidechain/src/m7/sidechain.c:.bss.vt": 64
       },
       "m7code": {
-       "remixed123/perkons-re-mods:fx-sidechain/src/m7/sidechain.c:code": 1028
+       "remixed123/perkons-re-mods:fx-sidechain/src/m7/sidechain.c:code": 1028,
+       "m7host:gen/pk7_host_gen.c:code": 56,
+       "m7host:gen/pk7_host_chains.c:code": 316
       },
       "m4code": {
-       "remixed123/perkons-re-mods:fx-sidechain/src/m4/sidechain_m4.c:code": 1071
+       "src/m4/voicemap/voice_map_m4.c:code": 740,
+       "remixed123/perkons-re-mods:fx-sidechain/src/m4/sidechain_m4.c:code": 1071,
+       "m4host:gen/pk_host_gen.c:code": 208,
+       "m4host:gen/pk_host_chains.c:code": 424
       },
       "main": {
        "remixed123/perkons-re-mods:fx-sidechain/src/m4/sidechain_m4.c:.bss.dirty": 4,
@@ -148,10 +154,15 @@
        "remixed123/perkons-re-mods:voice-3-oh/src/m7/three_oh.c:.bss.bpm": 4
       },
       "m7code": {
-       "remixed123/perkons-re-mods:voice-3-oh/src/m7/three_oh.c:code": 7744
+       "src/m7/voicemap/voice_map.c:code": 1356,
+       "remixed123/perkons-re-mods:voice-3-oh/src/m7/three_oh.c:code": 7744,
+       "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:code": 5827
+       "src/m4/voicemap/voice_map_m4.c:code": 740,
+       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:code": 5827,
+       "m4host:gen/pk_host_gen.c:code": 200,
+       "m4host:gen/pk_host_chains.c:code": 368
       },
       "main": {
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.dirty": 4,
@@ -221,10 +232,15 @@
        "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:.bss.settings": 16
       },
       "m7code": {
-       "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:code": 16972
+       "src/m7/voicemap/voice_map.c:code": 1356,
+       "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:code": 16972,
+       "m7host:gen/pk7_host_gen.c:code": 108
       },
       "m4code": {
-       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:code": 10455
+       "src/m4/voicemap/voice_map_m4.c:code": 740,
+       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:code": 10455,
+       "m4host:gen/pk_host_gen.c:code": 200,
+       "m4host:gen/pk_host_chains.c:code": 420
       },
       "main": {
        "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.prog_pattern": 4,
@@ -289,10 +305,15 @@
        "remixed123/perkons-re-mods:voice-kick-lab/src/m7/kick_lab.c:.bss.sets": 24
       },
       "m7code": {
-       "remixed123/perkons-re-mods:voice-kick-lab/src/m7/kick_lab.c:code": 10684
+       "src/m7/voicemap/voice_map.c:code": 1356,
+       "remixed123/perkons-re-mods:voice-kick-lab/src/m7/kick_lab.c:code": 10684,
+       "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:code": 2139
+       "src/m4/voicemap/voice_map_m4.c:code": 740,
+       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:code": 2139,
+       "m4host:gen/pk_host_gen.c:code": 200,
+       "m4host:gen/pk_host_chains.c:code": 368
       },
       "main": {
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.tempo_at": 4,
@@ -370,10 +391,15 @@
        "remixed123/perkons-re-mods:voice-synth-lab/src/m7/synth_lab.c:.bss.bpm": 4
       },
       "m7code": {
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m7/synth_lab.c:code": 23556
+       "src/m7/voicemap/voice_map.c:code": 1356,
+       "remixed123/perkons-re-mods:voice-synth-lab/src/m7/synth_lab.c:code": 23556,
+       "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:code": 10951
+       "src/m4/voicemap/voice_map_m4.c:code": 740,
+       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:code": 10951,
+       "m4host:gen/pk_host_gen.c:code": 200,
+       "m4host:gen/pk_host_chains.c:code": 524
       },
       "main": {
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.dirty": 4,

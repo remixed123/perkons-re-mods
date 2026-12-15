@@ -24,6 +24,7 @@ KIT_INDEX = SYM.g['current_kit']
 DEPTH = 0x5c                  # kit: 4 x 8 modulation depths (slot 0-7)
 RATE, WAVE, LEVEL = 0x21, 0x22, 0x23
 TRIG1, RESET = 0x4b, 0x44
+HEADERS = SYM.g['pat_headers']
 
 _images = {}
 
@@ -45,8 +46,8 @@ class Rig(M4Rig):
     """The panel rig, with every voice's TUNE modulated (kit depth 100) and the voice
     knobs' handler (first in the poll, not under test) silent."""
 
-    def __init__(self, mod=True):
-        super().__init__(*image(mod))
+    def __init__(self, mod=True, sd=None):
+        super().__init__(*image(mod), sd=sd if sd is not None else {'BANKS/00/00.PAT': b''})
         e = self.e
         e.stub(SYM.fn['knob_handler'], lambda *a: 0)
         kit = KITS + 0xa0 * struct.unpack('<H', bytes(e.uc.mem_read(KIT_INDEX, 2)))[0]
@@ -97,6 +98,22 @@ class Rig(M4Rig):
 
     def sync_key(self):
         self.e.call(self.cave['pk_lf_sync_key'], LFO, max_insns=1_000_000)
+
+    def save(self, p, bank=0):
+        """The PATTERN page's save of the playing pattern into slot p (through the chain);
+        p then plays (the switch the save leaves pending)."""
+        self.e.call(self.cave['pk4_store_pat_save'], HEADERS, bank, p, max_insns=200_000_000)
+        self.e.call(self.sym.fn['pat_switch_done'], max_insns=50_000_000)
+
+    def switch(self, p):
+        """Queue pattern p, switch now, then the main loop's switch-done step."""
+        f = self.sym.fn
+        self.e.call(f['seq_queue'], HEADERS + 0x20 * p, max_insns=5_000_000)
+        self.e.call(f['seq_switch_now'], max_insns=5_000_000)
+        self.e.call(f['pat_switch_done'], max_insns=50_000_000)
+
+    def groups(self):
+        return [self.e.r8(self.cave['group'] + v) for v in range(4)]
 
 
 def voice_differs(tunes, v):
@@ -278,6 +295,83 @@ class TestPerTrackLfo(unittest.TestCase):
         r.held = set()
         self.assertEqual(r.led(), out(r.group_obj(1)))              # the selection
         self.assertNotEqual(out(r.group_obj(1)), out(LFO))
+
+
+class TestSavedWithThePattern(unittest.TestCase):
+    def split(self):
+        """Voice 2 in a fast group of its own, voices 3 + 4 in a still one (MOD LVL 0, SYNC
+        on), the latter the selection."""
+        r = Rig()
+        r.held.add(TRIG1 + 1)
+        r.turn(RATE, 0.95)
+        r.held = {TRIG1 + 2, TRIG1 + 3}
+        r.turn(LEVEL, 0.0)
+        r.sync_key()
+        r.held.clear()
+        return r
+
+    def test_groups_come_back_with_the_pattern(self):
+        r = self.split()
+        inc = r.inc(r.group_obj(1))
+        r.save(3)
+        pax = r.e.sd_written['banks/00/03.pax']
+        self.assertEqual(pax[:12], b'PKX1PTLF' + struct.pack('<I', 33))
+        r.switch(5)                                                 # saved with nothing
+        self.assertEqual(r.groups(), [0, 0, 0, 0])
+        self.assertTrue(all(len(set(x)) == 1 for x in r.tunes(100)))
+        r.switch(3)
+        g = r.groups()
+        self.assertEqual((g[0], g[2] == g[3], len({g[1], g[2]})), (0, True, 2))
+        self.assertAlmostEqual(r.inc(r.group_obj(1)), inc, places=5)
+        self.assertEqual(r.e.r8(r.group_obj(2) + LFO_SYNC), 1)
+        self.assertEqual(r.e.r8(r.cave['sel']), g[2], 'the selection too')
+        t = r.tunes(200)
+        self.assertTrue(voice_differs(t, 1))
+        self.assertEqual(len({x[2] for x in t} | {x[3] for x in t}), 1)   # MOD LVL 0
+
+    def test_a_pattern_saved_with_one_lfo_puts_everyone_back_on_it(self):
+        r = Rig()
+        r.save(4)                                                   # one LFO
+        self.assertNotIn(b'PTLF', r.e.sd_written.get('banks/00/04.pax', b''))
+        r.held.add(TRIG1 + 1)
+        r.turn(RATE, 0.95)
+        r.held.clear()
+        r.switch(4)
+        self.assertEqual(r.groups(), [0, 0, 0, 0])
+
+    def test_the_same_groups_keep_running(self):
+        r = self.split()
+        r.save(3)
+        r.save(6)
+        r.switch(3)
+        r.poll(20)
+        lfo = r.group_obj(1)
+        phase = r.e.r32(lfo)
+        r.switch(6)
+        self.assertEqual((r.group_obj(1), r.e.r32(lfo)), (lfo, phase), 'not restarted')
+
+    def test_bank_load_brings_them(self):
+        r = self.split()
+        r.save(2, bank=1)
+        sd = {k: v for k, v in r.e.sd_written.items() if k.startswith('banks/')}
+        sd['BANKS/01/state.dat'] = struct.pack('<HH', 2, 0)         # bank 2's saved pattern: 3
+        r2 = Rig(sd=sd)
+        r2.e.uc.mem_write(0x100283d0 + 1, b'\x01')                  # bank 2 seen by the boot listing
+        r2.e.call(r2.sym.fn['switch_bank'], 1, max_insns=900_000_000)
+        r2.e.call(r2.sym.fn['pat_switch_done'], max_insns=50_000_000)
+        g = r2.groups()
+        self.assertEqual((g[0], g[2] == g[3], len({g[1], g[2]})), (0, True, 2))
+
+    def test_clear_forgets_them(self):
+        r = self.split()
+        r.save(3)
+        r.e.stub(SYM.fn['pat_clear'], lambda *a: 0)
+        r.e.call(r.cave['pk4_store_pat_clear'], 0, 3, max_insns=50_000_000)
+        r.held.add(TRIG1 + 1)
+        r.turn(RATE, 0.95)
+        r.held.clear()
+        r.switch(3)
+        self.assertEqual(r.groups(), [0, 0, 0, 0])
 
 
 class TestSenderAssumption(unittest.TestCase):
