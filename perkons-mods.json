@@ -159,8 +159,8 @@
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 740,
-       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:code": 5827,
+       "src/m4/voicemap/voice_map_m4.c:code": 900,
+       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:code": 5799,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 368
       },
@@ -177,14 +177,15 @@
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.hold_matched": 4,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.hold_from": 4,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.rng": 4,
-       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.kit_ok": 8,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.ready": 4,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.editing": 4,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.pending": 4,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.undo": 68,
        "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.fol": 24,
-       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.oh_cur": 44,
-       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.kit_snd": 2816
+       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:.bss.oh_cur": 44
+      },
+      "store": {
+       "src/m4/voicemap/voice_map_m4.c:.pk_axi.kit_slots": 3072
       }
      },
      "takeovers": {},
@@ -237,8 +238,8 @@
        "m7host:gen/pk7_host_gen.c:code": 108
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 740,
-       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:code": 10455,
+       "src/m4/voicemap/voice_map_m4.c:code": 900,
+       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:code": 10511,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 420
       },
@@ -266,8 +267,10 @@
        "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.holding": 4,
        "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.hold_matched": 4,
        "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.hold_from": 4,
-       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.snd": 32,
-       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.kit_set": 5888
+       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:.bss.snd": 32
+      },
+      "store": {
+       "src/m4/voicemap/voice_map_m4.c:.pk_axi.kit_slots": 6144
       }
      },
      "takeovers": {},
@@ -310,8 +313,8 @@
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 740,
-       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:code": 2139,
+       "src/m4/voicemap/voice_map_m4.c:code": 892,
+       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:code": 2087,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 368
       },
@@ -322,12 +325,13 @@
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.holding": 4,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.hold_matched": 4,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.hold_from": 4,
-       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.kit_ok": 8,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.ready": 4,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.editing": 4,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.fol": 24,
-       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.cur": 24,
-       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.kit_set": 1536
+       "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:.bss.cur": 24
+      },
+      "store": {
+       "src/m4/voicemap/voice_map_m4.c:.pk_axi.kit_slots": 2048
       }
      },
      "takeovers": {},
@@ -396,8 +400,8 @@
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 740,
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:code": 10951,
+       "src/m4/voicemap/voice_map_m4.c:code": 900,
+       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:code": 10971,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 524
       },
@@ -419,15 +423,16 @@
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.hold_matched": 4,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.hold_from": 4,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.rng": 4,
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.kit_ok": 8,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.active": 4,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.ready": 4,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.editing": 4,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.undo_ok": 4,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.fol": 24,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.undo": 160,
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.sy_cur": 160,
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.kit_snd": 10240
+       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:.bss.sy_cur": 160
+      },
+      "store": {
+       "src/m4/voicemap/voice_map_m4.c:.pk_axi.kit_slots": 10240
       }
      },
      "takeovers": {},
