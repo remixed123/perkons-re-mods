@@ -62,8 +62,8 @@ for that voice. The voice's analog filter, DRIVE, FX send and level stay with th
 the sound engine changes.
 
 **Quick start:** put a break on the card as `BREAKS/1.wav`, put BREAK MAKER on a voice, turn DECAY
-fully right and press PLAY: the break plays. Open the configuration page, press **Jungle** (row 4,
-step 6) and then **New pattern** (row 4, step 13). Press New pattern again for another one.
+fully right and press PLAY: the break plays. Open the configuration page and press **Jungle** (row 4,
+step 6): a new break, in that style. Press it again for another one.
 
 ## Controls
 
@@ -106,10 +106,10 @@ page; **SHIFT**, **KIT** or **MOD** to the engine page.
 |---|---|---|
 | 1 | 1-16 | **The break**: `BREAKS/1.wav` to `16.wav`. Dim: on the card; bright: the kit's |
 | 2 | 1-11 | **Pads**, while held: roll 1/8, roll 1/16, roll 1/32, reverse, freeze, half speed, tape stop, gate, random, filter throw, stutter |
-| 4 | 1-8 | **The generator's character**: Straight, Sparse, Boom bap, Halftime, Two-step, Jungle, Fills, Breakcore |
+| 4 | 1-8 | **The generator's character**; each press writes a new pattern in it: Straight, Sparse, Boom bap, Halftime, Two-step, Jungle, Fills, Breakcore |
 | 4 | 9-10 | **Pitch**: speed (pitch and speed together, as a sampler) or keep length (pitch without changing the slices' length) |
 | 4 | 11 | **The cut**: each press the next, 16, 8, 4, Mix ([the cut](#the-cut)) |
-| 4 | 13-16 | **New pattern**, **Keep rhythm**, **Vary**, **Clear** (on release). **Hold** any of them for half a second to undo the last |
+| 4 | 13-16 | **New pattern**, **Keep rhythm**, **Vary**, **Clear** (on release). **Hold** any of them for half a second to [undo](#undo) |
 
 ### The pads
 
@@ -128,8 +128,9 @@ page; **SHIFT**, **KIT** or **MOD** to the engine page.
 ### The generator
 
 BREAK MAKER sorts the break's slices into **kicks, snares, hats and ghost notes** when it loads,
-so the generator can put them where they belong. A press on **New pattern** writes a whole bar
-into the voice's track, in the character chosen.
+so the generator can put them where they belong. Press a **character** and it writes a whole bar in
+that style into the voice's track, over what was there. Press it again, or **New pattern**, for
+another one.
 
 It chops the way breaks are chopped: the bar is rearranged in **pieces of the bar**. The cut sets
 how long a piece is:
@@ -157,12 +158,24 @@ and in Mix, how the lengths mix:
 When the break plays on from one slice into the next (a piece of 2 or 4 steps, or no jump at
 all), it isn't restarted: with DECAY up, a piece sounds as one.
 
-* **Keep rhythm** draws new slices for the steps that are on.
-* **Vary** changes a few of them.
-* **Clear** removes them: the break plays straight.
-* In **RUN** and **GENERATE**, the generator only writes the steps where a piece jumps or a
-  step plays differently, so the steps stay readable. In **CHOP** it writes every slice of each
-  piece, and the characters' gaps are silent.
+Once you have one you like:
+
+* **Keep rhythm** keeps the steps that are on, and how they play (ghost, rolled...), and gives each of
+  them another slice: mostly a kick for a kick and a snare for a snare, anything goes in the wilder
+  characters. With no steps on, it writes a new pattern.
+* **Vary** changes four to six of the steps that play (no more than half of them) and leaves the rest.
+* **Clear** turns every step off. In **RUN** and **GENERATE** the break then plays as it is; **CHOP**
+  is silent.
+
+In **RUN** and **GENERATE**, the generator only writes the steps where the break jumps or plays
+differently, so a step that is off isn't silent: the break runs on. In **CHOP** it writes every slice,
+and a character's gaps are silent.
+
+#### Undo
+
+**Hold** New pattern, Keep rhythm, Vary or Clear for half a second to undo the last change. After
+several new patterns in a row, it goes back to the pattern and character you had before the first of
+them, so you can try the characters and still return to where you were.
 
 What it writes is an ordinary Pērkons pattern: you see it on the steps, LAST sets its length, and
 it's saved with the pattern. If a break has no clear kick or snare, the generator places slices
@@ -186,8 +199,3 @@ mode. **Saved with the pattern:** what the generator wrote.
 ## Processor use
 
 BREAK MAKER uses about as much processor as a stock voice, a little more with keep length on.
-
-## Credits
-
-BREAK MAKER was inspired by [CHOPPAH](https://github.com/profikid/fm1-break-choppah), the breakbeat
-chopper for the M-VAVE FM-1 by Laurens Profittlich: the running break and pads to mangle it live.

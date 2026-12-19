@@ -528,22 +528,120 @@ class TestBreakMakerM4(unittest.TestCase):
                 r.ms += 37
         self.assertTrue({VEL['ghost'], VEL['roll2'], VEL['reverse']} <= seen, seen)
 
-    def test_undo_and_clear(self):
-        r = self.rig()
-        self.load(r)
-        before = self.played(r, True)
-        self.generate(r, 7, algo=RUN)
-        self.assertNotEqual(self.played(r, True), before)
-        self.key(r, 48 + 12, True)          # held 0.5 s: undo
+    def lit(self, r):
+        blk = r.block(VOICE)
+        return [s for s in range(16) if r.e.r8(blk + 8 * s) == 1]
+
+    def track(self, r):
+        return [(s, self.lock(r, s), self.vel(r, s)) for s in self.lit(r)]
+
+    def do(self, r, k):
+        r.ms += 37
+        self.press(r, 48 + k)
+        self.loop(r)
+
+    def undo(self, r):
+        self.key(r, 48 + 12, True)          # held 0.5 s
         r.ms += 600
         self.ui(r)
         self.key(r, 48 + 12, False)
         self.loop(r)
-        self.assertEqual(self.played(r, True), before)
-        self.generate(r, 7, algo=RUN)
-        self.press(r, 48 + 15)              # Clear
-        self.loop(r)
-        self.assertEqual([x[0] for x in self.played(r, True)], list(range(16)))
+
+    def ready(self, algo=RUN):
+        r = self.rig()
+        self.load(r)
+        r.w16(r.voice_state(VOICE) + VS_BASE + 2 * ALGO, algo)
+        self.open_page(r)
+        return r
+
+    def test_a_character_writes_a_new_pattern(self):
+        r = self.ready()
+        seen = []
+        for _ in range(3):                  # Jungle, again and again: another one each time
+            self.do(r, 5)
+            self.assertTrue(self.lit(r))
+            seen.append(self.track(r))
+        self.assertEqual(len({tuple(t) for t in seen}), 3)
+
+    def test_clear_turns_every_step_off(self):
+        for algo in (RUN, CHOP):
+            r = self.ready(algo)
+            self.do(r, 7)
+            before = self.track(r)
+            self.assertTrue(before)
+            self.do(r, 15)
+            self.assertEqual(self.lit(r), [], algo)
+            if algo == RUN:
+                self.assertEqual([x[0] for x in self.played(r, True)], list(range(16)))
+            self.undo(r)
+            self.assertEqual(self.track(r), before)
+
+    def test_keep_rhythm_keeps_the_steps_and_changes_each_slice(self):
+        for algo, chr_ in ((RUN, 4), (RUN, 5), (CHOP, 1), (CHOP, 5)):
+            r = self.ready(algo)
+            self.do(r, chr_)
+            for _ in range(4):
+                a = self.track(r)
+                self.do(r, 13)
+                b = self.track(r)
+                self.assertEqual([(s, v) for s, _, v in a], [(s, v) for s, _, v in b])
+                self.assertTrue(all(x[1] != y[1] for x, y in zip(a, b)), (algo, chr_, a, b))
+
+    def test_keep_rhythm_keeps_kicks_and_snares_in_calm_characters(self):
+        r = self.ready(CHOP)
+        self.do(r, 1)                       # Sparse
+        kind = lambda t: [self.kinds[p2_zone(p) - 1] for _, p, _ in t]      # noqa: E731
+        a = kind(self.track(r))
+        self.do(r, 13)
+        self.assertEqual(kind(self.track(r)), a)
+
+    def test_keep_rhythm_without_steps_writes_a_pattern(self):
+        r = self.ready(CHOP)
+        self.do(r, 13)
+        self.assertTrue(self.lit(r))
+
+    def test_vary_changes_four_to_six_steps(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        for _ in range(8):
+            a = self.played(r, False)
+            self.do(r, 14)
+            b = self.played(r, False)
+            self.assertIn(sum(x[0] != y[0] for x, y in zip(a, b)), (4, 5, 6))
+
+    def test_vary_leaves_half_of_a_sparse_pattern(self):
+        r = self.ready(CHOP)
+        self.do(r, 1)                       # Sparse: 4 steps
+        a = self.track(r)
+        self.do(r, 14)
+        self.assertEqual(sum(x[1] != y[1] for x, y in zip(a, self.track(r))), 2)
+
+    def test_undo_goes_back_to_before_the_characters_were_tried(self):
+        r = self.ready()
+        r.set_step(VOICE, 6, velocity=127)  # a pattern of one's own, in Straight
+        mine = self.track(r)
+        for k in (5, 7, 12, 2):
+            self.do(r, k)
+        self.assertNotEqual(self.track(r), mine)
+        self.undo(r)
+        self.assertEqual(self.track(r), mine)
+        self.assertEqual(r.e.r8(r.cave['bm_cur'] + 1 + VOICE) & 7, 0)       # the character too
+
+    def test_undo_after_an_edit_goes_back_to_the_edit(self):
+        r = self.ready()
+        self.do(r, 5)
+        self.do(r, 14)                      # Vary: no longer trying characters
+        varied = self.track(r)
+        self.do(r, 7)
+        self.undo(r)
+        self.assertEqual(self.track(r), varied)
+        self.do(r, 7)
+        blk = r.block(VOICE)
+        r.e.uc.mem_write(blk + 8 * 3, bytes([0 if r.e.r8(blk + 8 * 3) else 1]))     # a step by hand
+        edited = self.track(r)
+        self.do(r, 2)
+        self.undo(r)
+        self.assertEqual(self.track(r), edited)
 
 
 if __name__ == '__main__':

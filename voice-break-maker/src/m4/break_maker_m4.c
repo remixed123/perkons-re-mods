@@ -19,7 +19,7 @@
  *   row 1   the break (lit: on the card; bright: the kit's)
  *   row 2   pads 1-11, while held: roll 1/8, 1/16, 1/32, reverse, freeze, half, tape stop, gate,
  *           random, filter throw, stutter
- *   row 4   the generator's character (1-8), pitch repitch / keep length (9-10), the cut (11, each press
+ *   row 4   the generator's character (1-8: each press writes a new pattern), pitch repitch / keep length (9-10), the cut (11, each press
  *           the next: 16, 8, 4 slices, Mix; bright, medium, dim, blinking), New pattern, Keep
  *           rhythm, Vary, Clear (13-16: on release; held 0.5 s: undo the last of them)
  * The trigger keys play; SHIFT, KIT or MOD goes back to the engine page; SHUFFLE to the main page. */
@@ -41,7 +41,7 @@
 #define WORDS __attribute__((aligned(4)))
 #define POS1            1
 #define POS3            2
-enum { A_NEW, A_RHYTHM, A_VARY, A_CLEAR, A_UNDO };      /* row 4, 13-16; held: undo */
+enum { A_NEW, A_RHYTHM, A_VARY, A_CLEAR, A_UNDO };      /* row 4, 13-16; held: undo. A character: A_NEW */
 enum { L_IDLE, L_SETTLE, L_DATA };
 
 extern uint8_t pk_vm_settings_voice;
@@ -63,6 +63,7 @@ static uint8_t sent_play[4] WORDS;
 /* the page */
 static uint32_t editing, active;
 static uint32_t act_key, act_at, act_done, pending;
+static uint8_t chr_was[4] WORDS;                /* each voice's character before the press being done (undo) */
 static uint32_t rng;
 typedef struct {
     uint8_t *blk;
@@ -70,7 +71,8 @@ typedef struct {
     uint8_t on[16], vel[16], note[16];
     uint16_t mask;                  /* steps whose PARAM2 was locked */
     uint8_t voice, kind;            /* kind 1: the track's steps */
-    uint8_t pad[2];
+    uint8_t chr, browse;            /* the character then; 1: new patterns in a row, from before the first */
+    uint32_t left;                  /* browse: the track as the last one left it (track_sum) */
 } undo_t;
 static undo_t undo WORDS;
 
@@ -662,17 +664,6 @@ static int starts_at(int t)             /* the slice starting on step t, or -1 *
     return BM->ready ? bm_starts(BM->step, nsl(), t) : t;
 }
 
-/* a slice of kind t (at random), else `fallback` */
-static int pick(int t, int fallback)
-{
-    int c[16], n = 0, ns = nsl();
-    if (BM->ready)
-        for (int s = 0; s < ns; s++)
-            if (BM->type[s] == t)
-                c[n++] = s;
-    return n ? c[rr(n)] : fallback;
-}
-
 /* the break's own kinds if it has a kick and a snare, else by position (kick 1, snares 5 and 13) */
 static int typed(void)
 {
@@ -683,6 +674,18 @@ static int typed(void)
             s |= BM->type[i] == BM_T_SNARE;
         }
     return k && s;
+}
+
+/* another slice than `cur` (and than `home`, if there's a choice; -1: none to avoid), at random: one
+ * of its kind, or any (`any`, or none of its kind) */
+static int pick_other(int cur, int home, int any)
+{
+    int c[16], n = 0, ns = nsl(), ty = typed();
+    for (int pass = any || !ty ? 2 : 0; pass < 4 && !n; pass++)     /* 0, 1 its kind; 1, 3 home too */
+        for (int s = 0; s < ns; s++)
+            if (s != cur && ((pass & 1) || s != home) && (pass >= 2 || BM->type[s] == BM->type[cur]))
+                c[n++] = s;
+    return n ? c[rr(n)] : cur;
 }
 
 /* a step of the bar: on / off, slice, kind (bm_vel_kind) */
@@ -877,9 +880,23 @@ static int algo_run(int v)              /* RUN or GENERATE (not CHOP), by the kn
 #define LMASK(lk)       FW_U16((uintptr_t)(lk) + 2 * FW_NSLOTS)
 #define LP2(lk)         FW_U16((uintptr_t)(lk) + 2 * FW_SLOT_PARAM2)
 
-static void save_undo(int v, uint8_t *blk)
+/* the steps as the generator writes them, summed up (changed since?) */
+static uint32_t track_sum(const uint8_t *blk)
+{
+    uint32_t h = 2166136261u;
+    for (int s = 0; s < 16; s++) {
+        const uint8_t *r = blk + FW_STEP_SIZE * s, *lk = LOCK(blk, s);
+        h = (h ^ r[0]) * 16777619u;
+        h = (h ^ r[7]) * 16777619u;
+        h = (h ^ (LMASK(lk) >> FW_SLOT_PARAM2 & 1 ? LP2(lk) : 0x10000u)) * 16777619u;
+    }
+    return h;
+}
+
+static void save_undo(int v, uint8_t *blk, int chr)
 {
     undo.kind = 1;
+    undo.chr = (uint8_t)chr;
     undo.voice = (uint8_t)v;
     undo.blk = blk;
     undo.mask = 0;
@@ -980,10 +997,57 @@ static void read_line(int v, const uint8_t *blk, line_t *l)
     }
 }
 
+/* Keep rhythm: the steps that are on stay on, as they are (ghost, rolled ...), each with another
+ * slice: of its kind, or any, the wilder the character the more often. Slices in a row within a
+ * beat move together (a piece stays a piece). */
+static void keep_rhythm(int v, uint8_t *blk, int chr)
+{
+    static const uint8_t ANY[BM_NCHAR] = {0, 0, 10, 10, 15, 40, 20, 70};
+    line_t now;
+    int prev = -1, from = 0, to = 0, ns = nsl(), run = algo_run(v);
+    read_line(v, blk, &now);
+    uint32_t pm = pk_irq_off();
+    for (int s = 0; s < 16; s++) {
+        uint8_t *r = blk + FW_STEP_SIZE * s;
+        if (r[0] != 1)
+            continue;
+        int cur = now.slice[s];
+        int joined = prev >= 0 && prev / 4 == s / 4 && starts_at(s) >= 0 &&
+                     starts_at(s) == starts_at(prev) + 1 && cur == from + 1;
+        to = joined ? wrap_n(to + 1, ns) : pick_other(cur, run ? cover_at(s) : -1, chance(ANY[chr]));
+        put_step(blk, s, 1, to, r[7]);
+        from = cur;
+        prev = s;
+    }
+    pk_irq_restore(pm);
+}
+
+/* Vary: 4 to 6 of the steps that play (half of them at most), each another slice, of its kind if
+ * there is one, played as the character might */
+static void vary_line(int v, const uint8_t *blk, int chr)
+{
+    line_t l, now;
+    int idx[16], n = 0;
+    make(&l, chr);
+    read_line(v, blk, &now);
+    for (int s = 0; s < 16; s++)
+        if (now.on[s])
+            idx[n++] = s;
+    int todo = 4 + rr(3), most = (n + 1) / 2;
+    for (int i = todo < most ? todo : most; i > 0; i--) {
+        int j = rr(n), s = idx[j];
+        idx[j] = idx[--n];
+        now.slice[s] = (uint8_t)pick_other(now.slice[s], -1, 0);
+        now.kind[s] = l.kind[s];
+    }
+    write_line(v, &now);
+}
+
 static void action(int v, int a)
 {
+    uint8_t *blk = track_block(v);
     if (a == A_UNDO) {
-        if (undo.kind == 1 && undo.voice == v && undo.blk == track_block(v)) {
+        if (undo.kind == 1 && undo.voice == v && undo.blk == blk) {
             uint32_t pm = pk_irq_off();
             for (int s = 0; s < 16; s++) {
                 uint8_t *r = undo.blk + FW_STEP_SIZE * s, *lk = LOCK(undo.blk, s);
@@ -997,72 +1061,40 @@ static void action(int v, int a)
                     LMASK(lk) &= (uint16_t)~(1u << FW_SLOT_PARAM2);
             }
             pk_irq_restore(pm);
+            bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & ~7) | undo.chr);
+            mark(v);
         }
         undo.kind = 0;
         return;
     }
-    uint8_t *blk = track_block(v);
     if (!blk)
         return;
     seed();
-    save_undo(v, blk);
-    int chr = bm_cur[1 + v] & 7;
-    line_t l, now;
-    if (a == A_CLEAR) {                 /* the break as it is: no steps of ours */
-        for (int s = 0; s < 16; s++) {
-            l.on[s] = 0;
-            l.slice[s] = (uint8_t)cover_at(s);
-            l.kind[s] = BM_V_PLAIN;
-        }
-        if (!algo_run(v))
-            for (int s = 0; s < 16; s++)
-                l.on[s] = (uint8_t)(starts_at(s) >= 0);
-        write_line(v, &l);
-        return;
-    }
-    make(&l, chr);
-    if (a == A_RHYTHM || a == A_VARY) {
-        read_line(v, blk, &now);
-        int any = 0;
+    int chr = bm_cur[1 + v] & 7, any = 0;
+    for (int s = 0; s < 16; s++)
+        any |= blk[FW_STEP_SIZE * s] == 1;
+    if (a == A_RHYTHM && !any)          /* no rhythm to keep */
+        a = A_NEW;
+    /* new patterns in a row (trying characters): undo keeps the track from before the first */
+    if (!(a == A_NEW && undo.kind == 1 && undo.browse && undo.voice == v && undo.blk == blk &&
+          undo.left == track_sum(blk)))
+        save_undo(v, blk, chr_was[v]);
+    undo.browse = a == A_NEW;
+    if (a == A_CLEAR) {                 /* every step off (RUN: the break as it is; CHOP: silent) */
+        uint32_t pm = pk_irq_off();
         for (int s = 0; s < 16; s++)
-            any |= now.on[s];
-        if (any) {
-            if (a == A_RHYTHM) {        /* the steps that are on, drawn again (the character's slice
-                                         * where it has one, else one of its kind) */
-                for (int s = 0; s < 16; s++) {
-                    if (!now.on[s])
-                        continue;
-                    if (!l.on[s]) {
-                        int t = typed() ? BM->type[now.slice[s]] : BM_T_HAT;
-                        l.slice[s] = (uint8_t)pick(t, now.slice[s]);
-                        l.kind[s] = BM_V_PLAIN;
-                    }
-                    l.on[s] = 1;
-                }
-                for (int s = 0; s < 16; s++)
-                    if (!now.on[s])
-                        l.on[s] = 0;
-            } else {                    /* a few of the steps that play, drawn again */
-                int idx[16], n = 0;
-                for (int s = 0; s < 16; s++)
-                    if (now.on[s])
-                        idx[n++] = s;
-                for (int i = 0; i < 3 && n > 0; i++) {
-                    int j = rr(n), s = idx[j];
-                    idx[j] = idx[--n];
-                    int t = typed() ? BM->type[now.slice[s]] : BM_T_HAT;
-                    now.slice[s] = (uint8_t)pick(t, rr(nsl()));
-                    now.kind[s] = l.kind[s];
-                }
-                for (int s = 0; s < 16; s++) {
-                    l.on[s] = now.on[s];
-                    l.slice[s] = now.slice[s];
-                    l.kind[s] = now.kind[s];
-                }
-            }
-        }
+            put_step(blk, s, 0, -1, 0);
+        pk_irq_restore(pm);
+    } else if (a == A_RHYTHM) {
+        keep_rhythm(v, blk, chr);
+    } else if (a == A_VARY) {
+        vary_line(v, blk, chr);
+    } else {
+        line_t l;
+        make(&l, chr);
+        write_line(v, &l);
     }
-    write_line(v, &l);
+    undo.left = track_sum(blk);
 }
 
 /* ---- the main loop --------------------------------------------------------------------------- */
@@ -1123,8 +1155,10 @@ int pk_bm_page_key(const uint8_t *evt)
                 act_at = fw_get_tick();
                 act_done = 0;
             } else if ((uint32_t)k + 1 == act_key) {
-                if (!act_done)
+                if (!act_done) {
+                    chr_was[v] = bm_cur[1 + v] & 7;
                     ask(v, col - 12);
+                }
                 act_key = 0;
             }
             return 1;
@@ -1135,9 +1169,11 @@ int pk_bm_page_key(const uint8_t *evt)
             bm_cur[0] = (uint8_t)col;
         } else if (row != 3) {                  /* (row 2, 12-16 and row 3: free) */
             return 1;
-        } else if (col < 8) {                   /* the character */
+        } else if (col < 8) {                   /* the character: a new pattern in it */
+            chr_was[v] = bm_cur[1 + v] & 7;
             bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & ~7) | col);
             mark(v);
+            ask(v, A_NEW);
         } else if (col < 10) {                  /* pitch: repitch / keep length */
             bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & 7) | (col == 9 ? 8 : 0));
             mark(v);
