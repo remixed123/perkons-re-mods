@@ -9,8 +9,8 @@ import unittest
 from fixtures import build_patched
 from perkons import verify
 from perkons.patch import PatchError
-from bm_rig import (CHOP, GATE_OFF, GEN, MANGLE, MID, ROLL, RUN, STUTTER, VEL, BreakMaker, db, drum_break, freq,
-                    make_break, p2_of_slice, peak, rms, slice_of)
+from bm_rig import (CHOP, GATE_OFF, GEN, GHOST, HAT, KICK, MANGLE, MID, ROLL, RUN, SNARE, STUTTER, VEL, BreakMaker, db,
+                    drum_break, freq, make_break, p2_of_slice, peak, rms, slice_of)
 
 SR = 48000
 
@@ -340,7 +340,18 @@ class TestBreakMaker(unittest.TestCase):
         off = sum(g[s] != s for g in got for s in range(16) if s % 4)
         beats = sum(g[s] == s for g in got for s in range(0, 16, 4))
         self.assertGreater(off, 20)                             # of 36
-        self.assertGreater(beats, 6)                            # of 12 (anchors at 70%)
+        self.assertGreater(beats, 6)                            # of 12 (they change least)
+
+    def test_generate_mostly_keeps_each_steps_kind(self):
+        kinds = [KICK, HAT, GHOST, HAT, SNARE, HAT, GHOST, HAT] * 2
+        e = self.bm.machine((0,), pcm=self.pcm, starts=self.starts, kinds=kinds)
+        moved = []
+        for _ in range(4):
+            out, at = self.bar(e, [MID, GATE_OFF, 2048, 0], algo=GEN, mode=MANGLE)
+            moved += [(s, g) for s, g in enumerate(self.slices(out, at)) if g != s]
+        self.assertGreater(len(moved), 12)                      # of 64
+        self.assertLess(len(moved), 52)
+        self.assertGreater(sum(kinds[s] == kinds[g] for s, g in moved), 0.6 * len(moved))
 
     def test_run_without_mangle_is_straight(self):
         e = self.machine()

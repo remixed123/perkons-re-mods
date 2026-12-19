@@ -14,7 +14,7 @@
  *   ALGO     1 RUN: the break loops; a trigger jumps: its slice (PARAM2) plays and the break
  *              carries on from there (to the track's first step, which starts it in place again)
  *            2 GENERATE: RUN, and the steps without a trigger may play another slice each bar
- *              (CHOPPAH's generator: anchors on the beats, repeats, fills in the 4th bar)
+ *              (vary: mostly off the beat, for another of its kind; busier every 4th bar)
  *            3 CHOP: only triggers play, each its slice, silent after the gate
  *   TUNE     pitch, semitones (12 o'clock: as recorded); the step's note transposes it (36: none)
  *   DECAY    the gate: how much of each step sounds (RUN) / how long a hit lasts (CHOP);
@@ -422,26 +422,30 @@ static void roll_setup(bm_t *k, int n, int s, int kind, float extra)
     k->roll_gain = 1.0f;
 }
 
-/* The live variation: f is the step's own slice; amount 0..1. Its rules (anchors on the beats, a
- * repeat or the slice next door, a fill in the phrase's fourth bar) follow the generator of CHOPPAH,
- * the breakbeat chopper for the M-VAVE FM-1 by Laurens Profittlich (MPL-2.0). */
-static int generate(bm_t *k, int f, float cx)
+/* The live variation: the slice a step plays in place of its own, f; amount 0..1. How readily a step
+ * changes goes by its place in the beat: the beats hardly, the "and" mostly, the 16ths between the
+ * most; in every fourth bar, twice as readily from beat 3. What it changes to is another slice of
+ * the same kind (kick, snare, hat, ghost), so the groove holds; the higher the amount, the more
+ * often it is any other slice. */
+static const float LOOSE[4] = {0.2f, 1.0f, 0.8f, 1.0f};
+
+static int vary(bm_t *k, int f, float amount)
 {
-    int in_bar = k->step & 15;
-    if (k->bar % 4 == 3)
-        cx += 0.5f * (1.0f - cx);       /* the phrase's 4th bar: a fill */
-    if (cx <= 0.0f)
+    int ns = nsl(), place = k->step & 15;
+    float odds = amount * LOOSE[place & 3];
+    if ((k->bar & 3) == 0 && place >= 8)
+        odds *= 2.0f;
+    if (ns < 2 || rndf(k) >= odds)
         return f;
-    if ((in_bar & 3) == 0 && rndf(k) < 0.7f)
-        return f;                       /* the beats keep theirs */
-    if (rndf(k) >= cx)
-        return f;
-    if (k->last_slice >= 0 && rndf(k) < 0.3f) {     /* a repeat, or the slice next door */
-        float r = rndf(k);
-        int s = r < 0.5f ? k->last_slice : k->last_slice + (r < 0.75f ? -1 : 1);
-        return wrap_n(s, nsl());
+    int same = rndf(k) >= 0.6f * amount, found = 0, pick = f;
+    for (int s = 0; s < ns; s++) {
+        if (s == f || (same && BM->type[s] != BM->type[f]))
+            continue;
+        found++;
+        if (rnd(k) % (uint32_t)found == 0)      /* each one found equally likely */
+            pick = s;
     }
-    return (int)(rnd(k) % (uint32_t)nsl());
+    return pick;                        /* (none other of its kind: its own) */
 }
 
 static const float CHAR_AMOUNT[BM_NCHAR] = {0.1f, 0.15f, 0.2f, 0.2f, 0.25f, 0.4f, 0.3f, 0.65f};
@@ -517,9 +521,9 @@ static void step_auto(bm_t *k)
     }
     int f = wrap_n(k0 + k->offset, ns);
     if (k->algo_j == A_GEN)
-        f = generate(k, f, k->mode_j == M_MANGLE ? k->p1 : CHAR_AMOUNT[k->chr]);
+        f = vary(k, f, k->mode_j == M_MANGLE ? k->p1 : CHAR_AMOUNT[k->chr]);
     else if (k->mode_j == M_MANGLE)
-        f = generate(k, f, k->p1);
+        f = vary(k, f, k->p1);
     play_step(k, f, BM_V_PLAIN, 0.0f, -1);
 }
 
@@ -603,7 +607,7 @@ static void trigger(cVoice *v)
         s = k->last_slice >= 0 ? k->last_slice : 0;
     }
     if (k->algo_j == A_CHOP && k->mode_j == M_MANGLE)
-        s = generate(k, s, k->p1);
+        s = vary(k, s, k->p1);
     if (k->playing && k->algo_j != A_CHOP)
         k->offset = wrap_n(s - here, ns);
     if (!k->playing)

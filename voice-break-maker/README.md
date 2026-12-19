@@ -224,6 +224,5 @@ BREAK MAKER uses about as much processor as a stock voice, a little more with ke
 
 ## Credits
 
-The ideas behind BREAK MAKER (the running break, the pads, the live generator's anchors, rolls and
-fills) come from [CHOPPAH](https://github.com/profikid/fm1-break-choppah), the breakbeat chopper
-for the M-VAVE FM-1 by Laurens Profittlich (MPL-2.0).
+BREAK MAKER was inspired by [CHOPPAH](https://github.com/profikid/fm1-break-choppah), the breakbeat
+chopper for the M-VAVE FM-1 by Laurens Profittlich: the running break and pads to mangle it live.
