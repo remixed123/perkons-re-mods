@@ -63,9 +63,8 @@ enum { BM_CUT_16, BM_CUT_8, BM_CUT_4, BM_CUT_MIX, BM_NCUT };
 #define BM_STEP_ON          0x02    /* the step is on: its trigger follows */
 #define BM_STEP_HIT         0x04    /* not a new step: the step's trigger goes out next (its PARAM2) */
 
-/* "break-maker": [0] output, [1] flags, [2..3] pads held (bits, BM_PAD_*), [4] character,
- * [5] audition: bits 0-4 slice + 1 (0 none), bits 5-7 a count (a new value: play it) */
-#define BM_SET_LEN          6
+/* "break-maker": [0] output, [1] flags, [2..3] pads held (bits, BM_PAD_*), [4] character */
+#define BM_SET_LEN          5
 #define BM_SET_KEEP         0x01    /* pitch: keep length (else repitch) */
 
 /* the pads (page row 2, while held) */
@@ -77,7 +76,7 @@ enum { BM_C_STRAIGHT, BM_C_SPARSE, BM_C_BOOMBAP, BM_C_HALFTIME, BM_C_TWOSTEP, BM
        BM_C_BREAKCORE, BM_NCHAR };
 
 /* A step's velocity says how it plays (a step turned on by hand gets 127: plain). The generator
- * and the page write the middle values; MIDI velocity picks them too. */
+ * writes the middle values; MIDI velocity picks them too. */
 enum { BM_V_PLAIN, BM_V_GHOST, BM_V_REVERSE, BM_V_ROLL2, BM_V_ROLL3, BM_V_ROLL4, BM_V_REVROLL, BM_NVEL };
 static inline int bm_vel_kind(int vel)
 {

@@ -59,6 +59,5 @@ def apply(p, arg=None):
         else:
             h.redirect_call(site, 'pk_bm_kit_load', 'kit load: BREAK MAKER settings')
     h.redirect_call('main.call_switch_done', 'pk_bm_main_loop', 'main loop: the break loading, page sends')
-    h.replace_word('keys.handler_lit', 'pk_bm_key_event', 'steps + SHUFFLE on a BREAK MAKER track: its page, for those steps')
     h.page('break_maker', key='pk_bm_page_key', draw='pk_bm_page_draw', enter='pk_bm_page_enter',
            leave='pk_bm_page_leave')

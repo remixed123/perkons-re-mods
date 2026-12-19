@@ -169,9 +169,9 @@ class BreakMaker:
         a = e.slot(out) + STATUS
         return struct.unpack('<4i', bytes(e.uc.mem_read(a, 16)))
 
-    def settings(self, e, out=0, keep=False, pads=(), char=0, aud=0):
+    def settings(self, e, out=0, keep=False, pads=(), char=0):
         bits = sum(1 << PADS.index(p) for p in pads)
-        e.send(2, self.msg['break-maker'], bytes([out, 1 if keep else 0, bits & 255, bits >> 8, char, aud]))
+        e.send(2, self.msg['break-maker'], bytes([out, 1 if keep else 0, bits & 255, bits >> 8, char]))
         e.pump()
 
     def step(self, e, step, out=0, first=0, last=15, playing=True, on=False, bpm=140.0, hit=None):

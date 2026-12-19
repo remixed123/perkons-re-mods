@@ -68,7 +68,7 @@ typedef struct {
     uint16_t bpm10, hit_p2;             /* the hit's PARAM2 */
 } step_msg_t;
 static step_msg_t steps_in[4];
-static uint8_t set_flags[4], set_char[4], set_aud[4];
+static uint8_t set_flags[4], set_char[4];
 static uint16_t set_pads[4];
 
 void pk_bm_on_step(const uint8_t *buf, uint32_t len)
@@ -97,7 +97,6 @@ void pk_bm_on_settings(const uint8_t *buf, uint32_t len)
     set_flags[o] = buf[1];
     set_pads[o] = (uint16_t)(buf[2] | buf[3] << 8);
     set_char[o] = buf[4] < BM_NCHAR ? buf[4] : 0;
-    set_aud[o] = buf[5];
 }
 
 /* ---- the object ------------------------------------------------------------------------ */
@@ -162,7 +161,6 @@ typedef struct {
     float gate_amp;                     /* the gate pad's chop level */
     int32_t ctl;
     uint32_t rng;
-    uint32_t aud_seen;                  /* the page's last audition */
 } bm_t;
 
 _Static_assert(__builtin_offsetof(bm_t, algo) == OFF_cVoice_algo, "algo");
@@ -704,16 +702,6 @@ static int16_t render(cVoice *v)
     if (++k->ctl >= CTL) {
         k->ctl = 0;
         read_knobs(k);
-        if (set_aud[k->out] != k->aud_seen) {   /* the page plays a slice */
-            k->aud_seen = set_aud[k->out];
-            int a = (int)(k->aud_seen & 31u);
-            if (a > 0 && a <= nsl()) {
-                if (!k->playing)
-                    set_speed(k);
-                k->roll_left = 0;
-                start(k, a - 1, BM_V_PLAIN, 0.0f, (float)slice_steps(a - 1, nsl()) * k->step_len, 0.0f);
-            }
-        }
         control(k);
     }
     k->since += 1.0f;
@@ -808,7 +796,6 @@ void pk_bm_build(uint8_t *obj, unsigned out)
     k->magic = MAGIC;
     k->seen_gen = steps_in[k->out].gen;
     k->hit_seen = steps_in[k->out].hit_gen;
-    k->aud_seen = set_aud[k->out];
     k->st_step = -1;
     k->last_slice = -1;
     k->step_len = STEP_DEF;

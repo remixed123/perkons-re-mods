@@ -358,15 +358,6 @@ class TestBreakMaker(unittest.TestCase):
         out, at = self.bar(e, [MID, GATE_OFF, 0, 0], mode=MANGLE)
         self.assertEqual(self.slices(out, at), list(range(16)))
 
-    # -- the page plays a slice -----------------------------------------------------------------
-    def test_audition(self):
-        e = self.machine()
-        self.bm.knobs(e, [MID, GATE_OFF, 0, 0])
-        self.bm.settings(e, aud=(5 + 1) | 0x20)
-        out = e.audio(1280)[0]
-        self.assertEqual(self.bm.status(e)[0], 5)
-        self.assertEqual(slice_of(out[300:1100]), 5)
-
     # -- CPU ------------------------------------------------------------------------------------
     def insns(self, e):
         e.count_insns(True)

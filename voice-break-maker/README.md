@@ -1,24 +1,15 @@
 # BREAK MAKER USER GUIDE
 
-**BREAK MAKER** turns any of the Pērkons's four voices into a **drum break player**: a one-bar
-break from the SD card, cut into slices on the drum hits (16, 8 or 4 of them, or one per hit),
-playing as a running loop locked to the sequencer. You chop it by programming the steps where it should jump, mangle it live with
-**pads**, and let a **generator** write new patterns from it.
+**BREAK MAKER** turns any of the Pērkons's four voices into a **drum break generator**. Give it a
+one-bar break from the SD card: it cuts it on the drum hits, works out which are kicks, snares and
+hats, and writes new breaks from them at the press of a button, locked to the sequencer.
 
-* **A running loop, not a sampler.** Press PLAY and the break plays across the 16 steps at
-  whatever tempo: it always fits the bar. Steps without a trigger keep it
-  running.
-* **A trigger is a jump.** A step with a trigger plays the slice you lock on it (PARAM2) and the
-  break carries on from there, the classic jungle chop. The loop's first step puts it back in
-  place.
-* **How each step plays**, set on the page or by the generator: ghost (quiet), reverse, rolls
-  of 2, 3 or 4 inside the step, or reverse and roll together.
-* **11 pads**, while held, on the clock: rolls, reverse, freeze, half speed, tape stop, gate,
-  random, filter throw, stutter.
-* **A generator** that knows the break's kicks, snares and hats: eight characters from Straight
-  to Breakcore rearrange pieces of the bar (a step, two steps, a beat, or mixed) and write a new pattern into the voice's track, as
-  ordinary steps you can edit.
-* **Chop mode** for building new beats from the break's hits.
+* **A generator with eight characters**, from Straight to Breakcore. Each press writes a new break
+  into the voice's track, with ghost notes, reverses and rolls where the character calls for them.
+* **Always in time.** The break runs as a loop that fits the bar at whatever tempo.
+* **11 pads** to mangle it live, while held, on the clock: rolls, reverse, freeze, half speed, tape
+  stop, gate, random, filter throw, stutter.
+* **It can keep changing by itself**: in GENERATE the break is a little different each bar.
 * **Very light on the processor**: about as much as a stock voice.
 
 Based on official Pērkons firmware **1.3.0**. Unofficial; not affiliated with Erica Synths.
@@ -70,21 +61,20 @@ row. **Hold that step for half a second** to open its [configuration page](#the-
 for that voice. The voice's analog filter, DRIVE, FX send and level stay with the voice; only
 the sound engine changes.
 
-**Quick start:** put a break on the card as `BREAKS/1.wav`, put BREAK MAKER on a voice and press
-PLAY: the break plays. Open the configuration page, press **Jungle** (row 4, step 6) and then
-**New pattern** (row 4, step 13).
+**Quick start:** put a break on the card as `BREAKS/1.wav`, put BREAK MAKER on a voice, turn DECAY
+fully right and press PLAY: the break plays. Open the configuration page, press **Jungle** (row 4,
+step 6) and then **New pattern** (row 4, step 13). Press New pattern again for another one.
 
 ## Controls
 
 | control | what it does |
 |---|---|
-| **TUNE** | **Pitch** in semitones, up to an octave either way. At 12 o'clock the break plays as recorded (at the Pērkons's tempo). How pitch works (speed or keep length) is set on the page. A step's note transposes it too (MIDI note 36: no change) |
-| **DECAY** | **Gate**: how much of each slice sounds, from a tight chop to all of it. At the top (from about 95%) there's no gate: the break runs on. **Start fully right**, and turn it down for a chopped sound: with the cut at 16 a slice is only a step long, so the gate shortens every hit. In CHOP mode: how long each hit lasts, up to four steps, or until the next one at the top |
-| **PARAM1** | Its job depends on MODE (below). Lock it on steps to use it on just those steps |
-| **PARAM2** | **The slice a trigger plays.** Fully left: the slice where the step is, from that step (the break in place); then a zone for each slice. Lock it on a step (hold the step and turn it) to make that step jump |
-| **ALGO** | How the break plays (positions top to bottom):<br>1: **RUN**: the break loops; a trigger jumps and the break carries on from there<br>2: **GENERATE**: RUN, and the steps without a trigger may play other slices, a little different each bar, busier every fourth bar<br>3: **CHOP**: only triggers play, each its slice, silent after the gate |
+| **TUNE** | **Pitch** in semitones, up to an octave either way. At 12 o'clock the break plays as recorded (at the Pērkons's tempo). How pitch works (speed or keep length) is set on the page |
+| **DECAY** | **Gate**: how much of each slice sounds, from a tight chop to all of it. At the top (from about 95%) there's no gate: the break runs on. **Start fully right**, and turn it down for a chopped sound: with the cut at 16 a slice is only a step long, so the gate shortens every hit. In CHOP: how long each hit lasts, up to four steps, or until the next one at the top |
+| **PARAM1** | Its job depends on MODE (below). |
+| **PARAM2** | **The slice the trigger keys play**: fully left, the break from where it is; then a zone for each slice. It doesn't change what the generator wrote |
+| **ALGO** | How the break plays (positions top to bottom):<br>1: **RUN**: the break loops, rearranged as the generator wrote it<br>2: **GENERATE**: RUN, and the steps the generator left alone may play other slices, a little different each bar, busier every fourth bar<br>3: **CHOP**: only the steps the generator wrote play, each silent after the gate, so there can be gaps |
 | **MODE** | PARAM1's job (positions top to bottom):<br>1: **ROLL**: off, then 2, 3, 4, 6 or 8 hits inside the step<br>2: **MANGLE**: how often a step plays a different slice (in GENERATE: how much it changes)<br>3: **STUTTER**: a short piece of the slice looped for the step, from half a step down to 1/32 |
-| velocity | **How the step plays** (see [step types](#step-types)); it doesn't set the level |
 | CUTOFF, filter switch, DRIVE, FX SEND, LEVEL | The Pērkons's analog stages, as on every voice |
 
 ### The cut
@@ -100,47 +90,22 @@ saved with the kit. You can change it while the break plays: it's cut again at o
 | **Mix** | 16 slices, but the generator plays them in **pieces of 1, 2 or 4 steps, mixed in the same bar** | blinking |
 
 Each cut is moved onto the drum hit nearest it, so each slice starts on its hit
-even if the drummer was a little early or late. A slice starts on its own step and plays on
-through the steps it covers; a trigger inside a slice jumps from there. PARAM2's zones follow the
-cut (fewer slices, wider zones), so a locked step keeps about its place in the bar when you
-change it.
-
-### Step types
-
-A step's velocity says how it plays. A step you turn on by hand plays plain; the page and the
-generator set the others. With MIDI velocity on, notes recorded or played from an external
-sequencer choose them too, so a sequencer's velocity lane can play rolls and reverses.
-
-| velocity | the step plays |
-|---|---|
-| 112-127 | plain |
-| 96-111 | ghost: 12 dB quieter |
-| 80-95 | reversed |
-| 64-79 | a roll of 2 inside the step |
-| 48-63 | a roll of 3 |
-| 32-47 | a roll of 4 |
-| 1-31 | reversed, and a roll of 2 |
+even if the drummer was a little early or late.
 
 ## The configuration page
 
-Each voice playing BREAK MAKER has its own configuration page. To open it, either:
-
-* **Hold** the voice's BREAK MAKER step on the engine page for half a second, or
-* on the main page, **hold one or more steps** of a BREAK MAKER track and press **SHUFFLE**: the
-  page then works on those steps (their slice and step type). With MIDI SEQUENCER installed, this
-  works while the grid shows tracks 1-4, not tracks 5-8.
+Each voice playing BREAK MAKER has its own configuration page. To open it, **hold** the voice's BREAK
+MAKER step on the engine page for half a second.
 
 The trigger keys still play the voices while the page is open. **SHUFFLE** goes back to the main
 page; **SHIFT**, **KIT** or **MOD** to the engine page.
 
-![The configuration page: breaks on row 1, pads and step types on row 2, slices on row 3, the generator's character, pitch, cut and pattern actions on row 4](docs/configuration-page.png)
+![The configuration page: breaks on row 1, pads on row 2, the generator's character, pitch, cut and pattern actions on row 4](docs/configuration-page.png)
 
 | row | steps | what they do |
 |---|---|---|
 | 1 | 1-16 | **The break**: `BREAKS/1.wav` to `16.wav`. Dim: on the card; bright: the kit's |
 | 2 | 1-11 | **Pads**, while held: roll 1/8, roll 1/16, roll 1/32, reverse, freeze, half speed, tape stop, gate, random, filter throw, stutter |
-| 2 | 12-16 | **Step types** for the held steps: ghost, reverse, roll x2, roll x3, roll x4. The held steps' type is lit; press it again for plain. Reverse and roll x2 together: both |
-| 3 | 1-16 | **Slices** (as many as the cut has): with held steps, their slice (a lock on PARAM2); without, hear it. Brighter: the kicks and snares |
 | 4 | 1-8 | **The generator's character**: Straight, Sparse, Boom bap, Halftime, Two-step, Jungle, Fills, Breakcore |
 | 4 | 9-10 | **Pitch**: speed (pitch and speed together, as a sampler) or keep length (pitch without changing the slices' length) |
 | 4 | 11 | **The cut**: each press the next, 16, 8, 4, Mix ([the cut](#the-cut)) |
@@ -206,15 +171,15 @@ by their position in the bar instead.
 ## Saving
 
 **Saved with the kit:** the break and its cut, and for each voice the generator's character and the pitch
-mode. **Saved with the pattern:** the steps, with their slices (PARAM2 locks) and step types
-(velocities), as any Pērkons pattern.
+mode. **Saved with the pattern:** what the generator wrote.
 
 ## MIDI and the sequencer
 
-* MIDI note 36 (what the trigger keys and pads send) plays the step's slice; other notes
-  transpose it a semitone each.
-* The trigger keys play while the sequencer runs (a jump) and while it's stopped (the slice on
-  PARAM2, at the break's own speed).
+* The trigger keys and MIDI note 36 play the slice on PARAM2: while the sequencer runs, the break jumps
+  there; while it's stopped, it plays at the break's own speed. Other notes transpose it, a semitone
+  each.
+* The generator uses a step's velocity for how it plays (plain, ghost, reversed, rolled), not for its
+  level. If you send MIDI notes with velocity on, keep them at 112 or above for a plain sound.
 * Track length (LAST), track rate and shuffle all apply: the break follows the sequencer's own
   steps.
 

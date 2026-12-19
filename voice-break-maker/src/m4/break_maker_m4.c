@@ -15,13 +15,10 @@
  * A kit keeps (record BMKR, 5 bytes): the break, and per voice the generator's character and the
  * pitch mode. A kit without one: break 1, Straight, repitch.
  *
- * The configuration page: a long press on a voice's BREAK MAKER step on the engine page, or steps
- * of a BREAK MAKER track held + SHUFFLE on the main page (the page then works on those steps).
+ * The configuration page: a long press on a voice's BREAK MAKER step on the engine page.
  *   row 1   the break (lit: on the card; bright: the kit's)
  *   row 2   pads 1-11, while held: roll 1/8, 1/16, 1/32, reverse, freeze, half, tape stop, gate,
- *           random, filter throw, stutter; 12-16: step types for the held steps: ghost, reverse,
- *           roll x2, roll x3, roll x4 (the lit one again: plain; reverse with roll x2: both)
- *   row 3   slices 1-16: with held steps, their slice (a PARAM2 lock); else heard
+ *           random, filter throw, stutter
  *   row 4   the generator's character (1-8), pitch repitch / keep length (9-10), the cut (11, each press
  *           the next: 16, 8, 4 slices, Mix; bright, medium, dim, blinking), New pattern, Keep
  *           rhythm, Vary, Clear (13-16: on release; held 0.5 s: undo the last of them)
@@ -48,14 +45,12 @@ enum { A_NEW, A_RHYTHM, A_VARY, A_CLEAR, A_UNDO };      /* row 4, 13-16; held: u
 enum { L_IDLE, L_SETTLE, L_DATA };
 
 extern uint8_t pk_vm_settings_voice;
-extern uint8_t pk_el_page __attribute__((weak));    /* eight-lanes: 1 = the main page shows lanes 5-8 */
 
 /* (every variable whole words, word-aligned: the M4 host clears its RAM a word at a time) */
 static uint8_t bm_kit_rec[NKITS][8] WORDS;         /* each kit's record (NREC used) */
 static uint32_t kit_ok[NKITS / 32];
 static uint8_t bm_cur[8] WORDS;                    /* the kit playing: break, per voice settings */
 static uint16_t bm_pads[4] WORDS;
-static uint8_t bm_aud[4] WORDS;                    /* each voice's audition byte */
 static uint32_t dirty;                          /* voices (bits) whose settings go to the M7 */
 static uint32_t bank_now, avail, avail_bank;    /* breaks on the card (bits), for which bank (+ 1) */
 /* the loader */
@@ -66,7 +61,7 @@ static uint32_t cue[16];
 static int8_t last_step[4] WORDS;
 static uint8_t sent_play[4] WORDS;
 /* the page */
-static uint32_t editing, active, bm_held[2];
+static uint32_t editing, active;
 static uint32_t act_key, act_at, act_done, pending;
 static uint32_t rng;
 typedef struct {
@@ -108,7 +103,7 @@ static void send_settings(int v)
 {
     uint8_t s = bm_cur[1 + v];
     uint8_t msg[BM_SET_LEN] = {(uint8_t)v, (uint8_t)(s >> 3 & 1 ? BM_SET_KEEP : 0), (uint8_t)bm_pads[v],
-                               (uint8_t)(bm_pads[v] >> 8), (uint8_t)(s & 7), bm_aud[v]};
+                               (uint8_t)(bm_pads[v] >> 8), (uint8_t)(s & 7)};
     pk_send_m7(PK_STREAM_BREAK_MAKER, PK_MSG_BREAK_MAKER, msg, sizeof msg);
 }
 
@@ -1100,91 +1095,7 @@ void pk_bm_main_loop(void)
             }
 }
 
-/* ---- held steps (main page) ------------------------------------------------------------------- */
-
-static int held_ours(uint32_t m[2])
-{
-    m[0] = m[1] = 0;
-    if (&pk_el_page && pk_el_page)      /* the steps held are the lanes' */
-        return 0;
-    for (int k = 0; k < 64; k++)
-        if (fw_key_held(k) && ours(k / 16))
-            m[k >> 5] |= 1u << (k & 31);
-    return (m[0] | m[1]) != 0;
-}
-
-int PK_NEXT(pk_bm_key_event)(const uint8_t *evt);
-
-static uint32_t swallow_shuffle;        /* our SHUFFLE press opened the page: its release is ours too */
-
-int pk_bm_key_event(const uint8_t *evt)
-{
-    if (evt[1] == FW_EV_UP && evt[0] == FW_KEY_SHUFFLE && swallow_shuffle) {
-        swallow_shuffle = 0;            /* (stock: SHUFFLE's release goes to the main page) */
-        return 1;
-    }
-    if (evt[1] == FW_EV_DOWN && evt[0] == FW_KEY_SHUFFLE && fw_get_mode() == FW_MODE_MAIN) {
-        uint32_t m[2];
-        if (held_ours(m)) {
-            bm_held[0] = m[0];
-            bm_held[1] = m[1];
-            for (int k = 0; k < 64; k++)
-                if (m[k >> 5] >> (k & 31) & 1) {
-                    editing = (uint32_t)(k / 16);
-                    break;
-                }
-            fw_set_mode(PK_PAGE_BREAK_MAKER);
-            swallow_shuffle = 1;
-            return 1;
-        }
-    }
-    return PK_NEXT(pk_bm_key_event)(evt);
-}
-
 /* ---- the configuration page ------------------------------------------------------------------- */
-
-static int any_held(void)
-{
-    return (bm_held[0] | bm_held[1]) != 0;
-}
-
-static int is_held(int k)
-{
-    return bm_held[k >> 5] >> (k & 31) & 1;
-}
-
-/* the first held step's kind (bm_vel_kind), or -1 */
-static int held_kind(void)
-{
-    for (int k = 0; k < 64; k++)
-        if (is_held(k)) {
-            uint8_t *blk = track_block(k / 16);
-            return blk ? bm_vel_kind(blk[FW_STEP_SIZE * (k % 16) + 7]) : -1;
-        }
-    return -1;
-}
-
-static void set_held(int kind, int slice)
-{
-    uint32_t pm = pk_irq_off();
-    for (int k = 0; k < 64; k++) {
-        if (!is_held(k))
-            continue;
-        uint8_t *blk = track_block(k / 16);
-        if (!blk)
-            continue;
-        uint8_t *r = blk + FW_STEP_SIZE * (k % 16);
-        if (kind >= 0) {
-            r[7] = BM_VEL_OF[kind];
-        }
-        if (slice >= 0) {
-            uint8_t *lk = LOCK(blk, k % 16);
-            LP2(lk) = (uint16_t)(bm_p2_of_slice(slice, nsl()) << 4);
-            LMASK(lk) |= (uint16_t)(1u << FW_SLOT_PARAM2);
-        }
-    }
-    pk_irq_restore(pm);
-}
 
 static void ask(int v, int a)
 {
@@ -1192,8 +1103,6 @@ static void ask(int v, int a)
     pending = 1u + ((uint32_t)v << 4 | (uint32_t)a);
     pk_irq_restore(pm);
 }
-
-static const uint8_t TYPE_BTN[5] = {BM_V_GHOST, BM_V_REVERSE, BM_V_ROLL2, BM_V_ROLL3, BM_V_ROLL4};
 
 int pk_bm_page_key(const uint8_t *evt)
 {
@@ -1224,23 +1133,8 @@ int pk_bm_page_key(const uint8_t *evt)
             return 1;
         if (row == 0) {                         /* the break */
             bm_cur[0] = (uint8_t)col;
-        } else if (row == 1) {                  /* a step type for the held steps */
-            int want = TYPE_BTN[col - BM_NPAD], now = held_kind();
-            if (now == want)
-                want = BM_V_PLAIN;
-            else if ((now == BM_V_REVERSE && want == BM_V_ROLL2) || (now == BM_V_ROLL2 && want == BM_V_REVERSE))
-                want = BM_V_REVROLL;
-            if (any_held())
-                set_held(want, -1);
-        } else if (row == 2) {                  /* a slice: the held steps', or heard */
-            if (col >= nsl())
-                return 1;
-            if (any_held()) {
-                set_held(-1, col);
-            } else {
-                bm_aud[v] = (uint8_t)((col + 1) | ((bm_aud[v] + 0x20) & 0xe0));
-                mark(v);
-            }
+        } else if (row != 3) {                  /* (row 2, 12-16 and row 3: free) */
+            return 1;
         } else if (col < 8) {                   /* the character */
             bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & ~7) | col);
             mark(v);
@@ -1268,7 +1162,7 @@ int pk_bm_page_key(const uint8_t *evt)
 
 void pk_bm_page_enter(void)
 {
-    if (fw_get_mode() == PK_PAGE_BREAK_MAKER && pk_vm_settings_voice < 4 && !any_held())
+    if (fw_get_mode() == PK_PAGE_BREAK_MAKER && pk_vm_settings_voice < 4)
         editing = pk_vm_settings_voice;
     if (editing > 3)
         editing = 0;
@@ -1282,19 +1176,15 @@ void pk_bm_page_draw(void)
         act_done = 1;
         ask((int)editing, A_UNDO);
     }
-    int v = (int)editing, hk = any_held() ? held_kind() : -1;
+    int v = (int)editing;
     for (int k = 0; k < 0x40; k++) {
         int row = k / 16, col = k % 16, lv = 0;
         if (row == 0)
             lv = col == (bm_cur[0] & 15) ? LED_ON : (avail >> col & 1 ? LED_DIM : 0);
         else if (row == 1 && col < BM_NPAD)
             lv = bm_pads[v] >> col & 1 ? LED_ON : LED_DIM;
-        else if (row == 1) {
-            int t = TYPE_BTN[col - BM_NPAD];
-            int lit = hk == t || (hk == BM_V_REVROLL && (t == BM_V_REVERSE || t == BM_V_ROLL2));
-            lv = hk < 0 ? 0 : (lit ? LED_ON : LED_DIM);
-        } else if (row == 2)
-            lv = BM->ready && col < nsl() ? (BM->type[col] == BM_T_KICK || BM->type[col] == BM_T_SNARE ? LED_MID : LED_DIM) : 0;
+        else if (row != 3)
+            lv = 0;                             /* free */
         else if (col < 8)
             lv = col == (bm_cur[1 + v] & 7) ? LED_ON : LED_DIM;
         else if (col < 10)
@@ -1313,7 +1203,6 @@ void pk_bm_page_draw(void)
 void pk_bm_page_leave(void)
 {
     active = 0;
-    bm_held[0] = bm_held[1] = 0;
     int v = (int)editing;
     if (bm_pads[v]) {                      /* a pad still held: let go */
         bm_pads[v] = 0;
