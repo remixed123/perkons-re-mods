@@ -32,3 +32,5 @@ def apply(p, arg=None):
         h.redirect_call(site, sym, why)
     for event in ('track_clear', 'automation_clear', 'pattern_clear'):
         h.on(event, 'pk_lf_rejoin')         # one LFO for every voice again
+    h.store('pattern', 'PTLF', 'pk_lf_save', 'pk_lf_load')   # groups saved with the pattern
+    h.on('pattern_switched', 'pk_lf_switched')

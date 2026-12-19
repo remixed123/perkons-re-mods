@@ -1,0 +1,15 @@
+{
+  "options": [
+    {
+      "id": "voice-stone",
+      "title": "STONE",
+      "summary": "FIFTHS PAD THROUGH A GRITTY TAPE DELAY LOCKED TO TEMPO. PARAM1 HARMONICS, PARAM2 TAPE BLOOM. TOP SWITCH VOICING, BOTTOM DELAY TIME.",
+      "patches": [
+        "voice_stone"
+      ],
+      "code": "st",
+      "kind": "voice",
+      "controls": []
+    }
+  ]
+}
