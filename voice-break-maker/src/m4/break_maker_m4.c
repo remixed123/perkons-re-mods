@@ -12,6 +12,13 @@
  * MAKER whose step changed sends it to the M7 ("break-maker-step"), before the step's triggers;
  * and once when the sequencer stops.
  *
+ * The pattern memories (16 a bank): BANKS/NN/BREAKS.MEM, written when one changes. A memory is the bar
+ * as it plays (a slice and how, per step), so it plays right with any ALGO and cut.
+ *
+ * Auto-change: at the last step of every n-th bar the track gets another variation of the pattern it
+ * had (kept in auto_base): always of that one, so it never drifts away. Anything else that changes
+ * the track makes that the pattern to vary.
+ *
  * A kit keeps (record BMKR, 5 bytes): the break, and per voice the generator's character and the
  * pitch mode. A kit without one: break 1, Straight, repitch.
  *
@@ -19,9 +26,13 @@
  *   row 1   the break (lit: on the card; bright: the kit's)
  *   row 2   pads 1-11, while held: roll 1/8, 1/16, 1/32, reverse, freeze, half, tape stop, gate,
  *           random, filter throw, stutter
- *   row 4   the generator's character (1-8: each press writes a new pattern), pitch repitch / keep length (9-10), the cut (11, each press
- *           the next: 16, 8, 4 slices, Mix; bright, medium, dim, blinking), New pattern, Keep
- *           rhythm, Vary, Clear (13-16: on release; held 0.5 s: undo the last of them)
+ *           12-16: auto-change every 1, 2, 4, 8, 16 bars (the lit one again: off, the pattern back)
+ *   row 3   the bank's 16 pattern memories (dim: stored; bright: the one playing): press plays it,
+ *           REC + press stores the track, CLEAR + press empties it
+ *   row 4   the generator's character (1-8: each press writes a new pattern), pitch repitch / keep
+ *           length (9-10), the cut (11, each press the next: 16, 8, 4 slices, Mix; bright, medium,
+ *           dim, blinking), the fill (12, while held), New pattern, Keep rhythm, Vary, Clear (13-16:
+ *           on release; held 0.5 s: undo the last of them)
  * The trigger keys play; SHIFT, KIT or MOD goes back to the engine page; SHUFFLE to the main page. */
 #include <stdint.h>
 #include "pk_host.h"
@@ -41,7 +52,8 @@
 #define WORDS __attribute__((aligned(4)))
 #define POS1            1
 #define POS3            2
-enum { A_NEW, A_RHYTHM, A_VARY, A_CLEAR, A_UNDO };      /* row 4, 13-16; held: undo. A character: A_NEW */
+enum { A_NEW, A_RHYTHM, A_VARY, A_CLEAR, A_UNDO,        /* row 4, 13-16; held: undo. A character: A_NEW */
+       A_RECALL, A_STORE, A_ERASE, A_AUTO_OFF };
 enum { L_IDLE, L_SETTLE, L_DATA };
 
 extern uint8_t pk_vm_settings_voice;
@@ -65,16 +77,37 @@ static uint32_t editing, active;
 static uint32_t act_key, act_at, act_done, pending;
 static uint8_t chr_was[4] WORDS;                /* each voice's character before the press being done (undo) */
 static uint32_t rng;
-typedef struct {
+typedef struct {                    /* a track's steps, as far as we write them */
     uint8_t *blk;
     uint16_t p2[16];                /* PARAM2 lock values */
     uint8_t on[16], vel[16], note[16];
     uint16_t mask;                  /* steps whose PARAM2 was locked */
-    uint8_t voice, kind;            /* kind 1: the track's steps */
-    uint8_t chr, browse;            /* the character then; 1: new patterns in a row, from before the first */
+    uint8_t pad[2];
+} snap_t;
+typedef struct {
+    snap_t s;
     uint32_t left;                  /* browse: the track as the last one left it (track_sum) */
+    uint8_t voice, kind;            /* kind 1: the track's steps */
+    uint8_t chr, browse;            /* the character then; 1: patterns tried in a row, from before the first */
 } undo_t;
 static undo_t undo WORDS;
+/* auto-change */
+static uint8_t auto_n[4] WORDS;                 /* each voice's: 0 off, 1-5 every 1, 2, 4, 8, 16 bars */
+static uint8_t auto_bars[4] WORDS;              /* bars since the last change */
+static volatile uint32_t auto_due;              /* voices (bits) to change now */
+static uint32_t auto_left[4];                   /* the track as we left it (track_sum) */
+PK_AXI static snap_t auto_base[4];              /* the pattern being varied (blk 0: none yet) */
+/* the bank's pattern memories, as on the card after MEM_MAGIC */
+#define NMEM            16
+#define MEM_MAGIC       0x314d4d42u             /* "BMM1" */
+typedef struct {
+    uint8_t step[16];               /* slice | kind << 4 (bm_vel_kind) | on << 7 */
+    uint8_t chr, ns;                /* the character; the slices the bar was cut in (0: empty) */
+} mem_t;
+PK_AXI static mem_t bm_mem[NMEM] WORDS;
+static uint32_t mem_bank, mem_dirty;            /* the bank they are of, + 1 (0: to load); to be written */
+static uint8_t mem_sel[4] WORDS;                /* the one each voice plays, + 1 */
+static uint8_t *mem_blk[4];                     /* ... in this pattern's track */
 
 static inline void dmb(void)
 {
@@ -181,12 +214,19 @@ int pk_bm_send_triggers(void)
                 last_step[v] = (int8_t)step;
                 sent_play[v] = 1;
                 send_step(v, step, BM_STEP_PLAYING);
+                const uint8_t *blk = (const uint8_t *)(uintptr_t)FW_U32(fw_voice_state(v) + FW_VS_BLOCK);
+                if (auto_n[v] && blk && step == (blk[FW_BLK_LAST] & 15) &&
+                    ++auto_bars[v] >= 1u << (auto_n[v] - 1)) {  /* the bar's last step: for the next bar */
+                    auto_bars[v] = 0;
+                    auto_due |= 1u << v;
+                }
             }
             if (FW_U8(fw_voice_state(v) + FW_VS_FIRED))     /* its trigger goes out now: its slice first */
                 send_step(v, step, BM_STEP_PLAYING | BM_STEP_HIT);
         } else if (sent_play[v]) {
             sent_play[v] = 0;
             last_step[v] = -1;
+            auto_bars[v] = 0;
             send_step(v, 0, 0);
         }
     }
@@ -542,6 +582,57 @@ static void load_step(void)
     lstate = L_IDLE;
 }
 
+/* ---- the pattern memories' file (the firmware's JSON file object: free between its own uses) -------- */
+
+#define MEM_FIL         ((void *)(uintptr_t)SYM_json_file)
+
+static void mem_path(char *p)
+{
+    fw_snprintf(p, 24, "BANKS/%02d/BREAKS.MEM", (int)bank_now);
+}
+
+static void mem_load(void)
+{
+    char p[24];
+    uint32_t magic = 0;
+    unsigned got = 0;
+    int ok = 0;
+    mem_path(p);
+    if (fw_f_open(MEM_FIL, p, FW_FA_READ) == 0) {
+        ok = fw_f_read(MEM_FIL, &magic, 4, &got) == 0 && got == 4 && magic == MEM_MAGIC &&
+             fw_f_read(MEM_FIL, bm_mem, sizeof bm_mem, &got) == 0 && got == sizeof bm_mem;
+        fw_f_close(MEM_FIL);
+    }
+    for (int i = 0; i < NMEM; i++)
+        if (!ok || bm_mem[i].ns > BM_SLICES)
+            bm_mem[i].ns = 0;
+    for (int v = 0; v < 4; v++)
+        mem_sel[v] = 0;
+    mem_bank = bank_now + 1;
+    mem_dirty = 0;
+}
+
+static void mem_save(void)
+{
+    char p[24];
+    uint32_t magic = MEM_MAGIC;
+    unsigned put;
+    int any = 0;
+    mem_dirty = 0;
+    for (int i = 0; i < NMEM; i++)
+        any |= bm_mem[i].ns;
+    mem_path(p);
+    if (!any) {
+        fw_f_unlink(p);
+        return;
+    }
+    if (fw_f_open(MEM_FIL, p, FW_FA_WRITE_NEW) != 0)
+        return;
+    fw_f_write(MEM_FIL, &magic, 4, &put);
+    fw_f_write(MEM_FIL, bm_mem, sizeof bm_mem, &put);
+    fw_f_close(MEM_FIL);
+}
+
 /* bank load (in place of the stock sample load): the stock custom samples left out (the stock
  * sampler plays its factory ones); the break loads later, when a voice wants it */
 void pk_bm_load_samples(int bank)
@@ -550,8 +641,11 @@ void pk_bm_load_samples(int bank)
     pk_send_m7(3, 3, &m, 1);            /* as stock: samples changing */
     for (uint32_t a = SYM_sample_table; a < SYM_sample_data; a += 4)
         FW_U32(a) = 0;
+    if (mem_dirty)
+        mem_save();                     /* (the old bank's) */
     bank_now = (uint32_t)bank;
     avail_bank = 0;
+    mem_bank = 0;
     failed = 0;
     m = 1;
     pk_send_m7(3, 3, &m, 1);            /* as stock: samples ready */
@@ -893,22 +987,44 @@ static uint32_t track_sum(const uint8_t *blk)
     return h;
 }
 
+static void snap_take(snap_t *u, uint8_t *blk)
+{
+    u->blk = blk;
+    u->mask = 0;
+    for (int s = 0; s < 16; s++) {
+        const uint8_t *r = blk + FW_STEP_SIZE * s, *lk = LOCK(blk, s);
+        u->on[s] = r[0];
+        u->note[s] = r[6];
+        u->vel[s] = r[7];
+        u->p2[s] = LP2(lk);
+        if (LMASK(lk) >> FW_SLOT_PARAM2 & 1)
+            u->mask |= (uint16_t)(1u << s);
+    }
+}
+
+static void snap_put(const snap_t *u)
+{
+    uint32_t pm = pk_irq_off();
+    for (int s = 0; s < 16; s++) {
+        uint8_t *r = u->blk + FW_STEP_SIZE * s, *lk = LOCK(u->blk, s);
+        r[0] = u->on[s];
+        r[6] = u->note[s];
+        r[7] = u->vel[s];
+        LP2(lk) = u->p2[s];
+        if (u->mask >> s & 1)
+            LMASK(lk) |= (uint16_t)(1u << FW_SLOT_PARAM2);
+        else
+            LMASK(lk) &= (uint16_t)~(1u << FW_SLOT_PARAM2);
+    }
+    pk_irq_restore(pm);
+}
+
 static void save_undo(int v, uint8_t *blk, int chr)
 {
     undo.kind = 1;
     undo.chr = (uint8_t)chr;
     undo.voice = (uint8_t)v;
-    undo.blk = blk;
-    undo.mask = 0;
-    for (int s = 0; s < 16; s++) {
-        const uint8_t *r = blk + FW_STEP_SIZE * s, *lk = LOCK(blk, s);
-        undo.on[s] = r[0];
-        undo.note[s] = r[6];
-        undo.vel[s] = r[7];
-        undo.p2[s] = LP2(lk);
-        if (LMASK(lk) >> FW_SLOT_PARAM2 & 1)
-            undo.mask |= (uint16_t)(1u << s);
-    }
+    snap_take(&undo.s, blk);
 }
 
 /* a step written: on (velocity, PARAM2 lock to `slice`, or no lock: -1) or off */
@@ -976,16 +1092,15 @@ static void write_line(int v, const line_t *l)
 
 /* the steps as they are: on (CHOP: the hits; RUN: the triggers and the slices' own starts), the
  * slice each plays, kind */
-static void read_line(int v, const uint8_t *blk, line_t *l)
+static void read_snap(int v, const snap_t *u, line_t *l)
 {
-    int first = blk[FW_BLK_FIRST] & 15, run = algo_run(v), offset = 0, playing = -1, ns = nsl();
+    int first = u->blk[FW_BLK_FIRST] & 15, run = algo_run(v), offset = 0, playing = -1, ns = nsl();
     for (int s = 0; s < 16; s++) {
         if (s == first)
             offset = 0;
-        const uint8_t *r = blk + FW_STEP_SIZE * s, *lk = LOCK(blk, s);
-        int on = r[0] == 1, sl = run ? natural(s, first, offset, playing) : cover_at(s);
+        int on = u->on[s] == 1, sl = run ? natural(s, first, offset, playing) : cover_at(s);
         if (on) {
-            int z = LMASK(lk) >> FW_SLOT_PARAM2 & 1 ? bm_p2_zone(LP2(lk) >> 4, ns) : 0;
+            int z = u->mask >> s & 1 ? bm_p2_zone(u->p2[s] >> 4, ns) : 0;
             sl = z ? z - 1 : cover_at(s);
             if (run)
                 offset = wrap_n(sl - cover_at(s), ns);
@@ -993,8 +1108,15 @@ static void read_line(int v, const uint8_t *blk, line_t *l)
         playing = sl;
         l->on[s] = (uint8_t)(run ? (on || starts_at(s) >= 0) : on);
         l->slice[s] = (uint8_t)sl;
-        l->kind[s] = (uint8_t)(on ? bm_vel_kind(r[7]) : BM_V_PLAIN);
+        l->kind[s] = (uint8_t)(on ? bm_vel_kind(u->vel[s]) : BM_V_PLAIN);
     }
+}
+
+static void read_line(int v, uint8_t *blk, line_t *l)
+{
+    snap_t u;
+    snap_take(&u, blk);
+    read_snap(v, &u, l);
 }
 
 /* Keep rhythm: the steps that are on stay on, as they are (ghost, rolled ...), each with another
@@ -1024,12 +1146,12 @@ static void keep_rhythm(int v, uint8_t *blk, int chr)
 
 /* Vary: 4 to 6 of the steps that play (half of them at most), each another slice, of its kind if
  * there is one, played as the character might */
-static void vary_line(int v, const uint8_t *blk, int chr)
+static void vary_line(int v, const snap_t *from, int chr)
 {
     line_t l, now;
     int idx[16], n = 0;
     make(&l, chr);
-    read_line(v, blk, &now);
+    read_snap(v, from, &now);
     for (int s = 0; s < 16; s++)
         if (now.on[s])
             idx[n++] = s;
@@ -1043,24 +1165,102 @@ static void vary_line(int v, const uint8_t *blk, int chr)
     write_line(v, &now);
 }
 
-static void action(int v, int a)
+/* ---- auto-change ------------------------------------------------------------------------------- */
+
+/* we changed the track ourselves (its sum was `was`): undo still goes back to before the patterns tried */
+static void still_browsing(const uint8_t *blk, uint32_t was)
+{
+    if (undo.kind == 1 && undo.browse && undo.s.blk == blk && undo.left == was)
+        undo.left = track_sum(blk);
+}
+
+/* the pattern being varied back on its track, unless the track has changed since */
+static void auto_back(int v)
+{
+    snap_t *b = &auto_base[v];
+    if (b->blk && track_sum(b->blk) == auto_left[v]) {
+        snap_put(b);
+        still_browsing(b->blk, auto_left[v]);
+    }
+    b->blk = 0;
+}
+
+static void auto_change(int v)
 {
     uint8_t *blk = track_block(v);
+    snap_t *b = &auto_base[v];
+    if (!blk)
+        return;
+    if (b->blk != blk)                  /* another pattern plays: the last one as it was */
+        auto_back(v);
+    uint32_t was = track_sum(blk);
+    if (!b->blk || was != auto_left[v])
+        snap_take(b, blk);
+    seed();
+    vary_line(v, b, bm_cur[1 + v] & 7);
+    auto_left[v] = track_sum(blk);
+    still_browsing(blk, was);
+}
+
+/* ---- the pattern memories --------------------------------------------------------------------------- */
+
+static void mem_store(int v, uint8_t *blk, int i)
+{
+    line_t l;
+    mem_t *m = &bm_mem[i];
+    read_line(v, blk, &l);
+    for (int s = 0; s < 16; s++)
+        m->step[s] = (uint8_t)(l.slice[s] | l.kind[s] << 4 | l.on[s] << 7);
+    m->chr = bm_cur[1 + v] & 7;
+    m->ns = (uint8_t)nsl();
+    mem_dirty = 1;
+}
+
+static void mem_recall(int v, int i)
+{
+    const mem_t *m = &bm_mem[i];
+    line_t l;
+    for (int s = 0; s < 16; s++) {
+        int sl = m->step[s] & 15, kind = m->step[s] >> 4 & 7;
+        l.on[s] = m->step[s] >> 7;
+        l.slice[s] = (uint8_t)(m->ns == nsl() ? sl : cover_at((sl * 16 / m->ns) & 15));    /* another cut: the same place */
+        l.kind[s] = (uint8_t)(kind < BM_NVEL ? kind : BM_V_PLAIN);
+    }
+    write_line(v, &l);
+    bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & ~7) | (m->chr & 7));
+    mark(v);
+}
+
+static void action(int v, int a, int i)
+{
+    uint8_t *blk = track_block(v);
+    if (a >= A_RECALL && a <= A_ERASE && mem_bank != bank_now + 1)
+        mem_load();
+    if (a == A_AUTO_OFF) {
+        auto_back(v);
+        return;
+    }
+    if (a == A_ERASE) {
+        if (bm_mem[i].ns) {
+            bm_mem[i].ns = 0;
+            mem_dirty = 1;
+        }
+        return;
+    }
+    if (a == A_STORE) {
+        if (blk) {
+            mem_store(v, blk, i);
+            mem_sel[v] = (uint8_t)(i + 1);
+            mem_blk[v] = blk;
+        }
+        return;
+    }
+    if (a == A_RECALL && !bm_mem[i].ns)
+        return;
+    mem_sel[v] = 0;
     if (a == A_UNDO) {
-        if (undo.kind == 1 && undo.voice == v && undo.blk == blk) {
-            uint32_t pm = pk_irq_off();
-            for (int s = 0; s < 16; s++) {
-                uint8_t *r = undo.blk + FW_STEP_SIZE * s, *lk = LOCK(undo.blk, s);
-                r[0] = undo.on[s];
-                r[6] = undo.note[s];
-                r[7] = undo.vel[s];
-                LP2(lk) = undo.p2[s];
-                if (undo.mask >> s & 1)
-                    LMASK(lk) |= (uint16_t)(1u << FW_SLOT_PARAM2);
-                else
-                    LMASK(lk) &= (uint16_t)~(1u << FW_SLOT_PARAM2);
-            }
-            pk_irq_restore(pm);
+        if (undo.kind == 1 && undo.voice == v && undo.s.blk == blk) {
+            snap_put(&undo.s);
             bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & ~7) | undo.chr);
             mark(v);
         }
@@ -1075,11 +1275,12 @@ static void action(int v, int a)
         any |= blk[FW_STEP_SIZE * s] == 1;
     if (a == A_RHYTHM && !any)          /* no rhythm to keep */
         a = A_NEW;
-    /* new patterns in a row (trying characters): undo keeps the track from before the first */
-    if (!(a == A_NEW && undo.kind == 1 && undo.browse && undo.voice == v && undo.blk == blk &&
+    /* patterns tried in a row (characters, memories): undo keeps the track from before the first */
+    int browse = a == A_NEW || a == A_RECALL;
+    if (!(browse && undo.kind == 1 && undo.browse && undo.voice == v && undo.s.blk == blk &&
           undo.left == track_sum(blk)))
         save_undo(v, blk, chr_was[v]);
-    undo.browse = a == A_NEW;
+    undo.browse = (uint8_t)browse;
     if (a == A_CLEAR) {                 /* every step off (RUN: the break as it is; CHOP: silent) */
         uint32_t pm = pk_irq_off();
         for (int s = 0; s < 16; s++)
@@ -1088,7 +1289,13 @@ static void action(int v, int a)
     } else if (a == A_RHYTHM) {
         keep_rhythm(v, blk, chr);
     } else if (a == A_VARY) {
-        vary_line(v, blk, chr);
+        snap_t now;
+        snap_take(&now, blk);
+        vary_line(v, &now, chr);
+    } else if (a == A_RECALL) {
+        mem_recall(v, i);
+        mem_sel[v] = (uint8_t)(i + 1);
+        mem_blk[v] = blk;
     } else {
         line_t l;
         make(&l, chr);
@@ -1107,8 +1314,28 @@ void pk_bm_main_loop(void)
     if (pending) {
         uint32_t p = pending - 1;
         pending = 0;
-        action((int)(p >> 4), (int)(p & 15));
+        action((int)(p >> 8), (int)(p & 15), (int)(p >> 4 & 15));
     }
+    if (auto_due) {
+        uint32_t pm = pk_irq_off(), d = auto_due;
+        auto_due = 0;
+        pk_irq_restore(pm);
+        for (int v = 0; v < 4; v++)
+            if ((d >> v & 1) && auto_n[v])
+                auto_change(v);
+    }
+    int any = 0;
+    for (int v = 0; v < 4; v++) {
+        any |= ours(v);
+        if (auto_n[v] && !ours(v)) {    /* the voice runs another engine now */
+            auto_n[v] = 0;
+            auto_back(v);
+        }
+    }
+    if (mem_dirty)
+        mem_save();
+    if (any && mem_bank != bank_now + 1)
+        mem_load();
     if (dirty)
         flush();
     if (avail_bank != bank_now + 1 && lstate == L_IDLE)
@@ -1129,10 +1356,10 @@ void pk_bm_main_loop(void)
 
 /* ---- the configuration page ------------------------------------------------------------------- */
 
-static void ask(int v, int a)
+static void ask(int v, int a, int i)          /* i: the memory */
 {
     uint32_t pm = pk_irq_off();
-    pending = 1u + ((uint32_t)v << 4 | (uint32_t)a);
+    pending = 1u + ((uint32_t)v << 8 | (uint32_t)i << 4 | (uint32_t)a);
     pk_irq_restore(pm);
 }
 
@@ -1143,8 +1370,8 @@ int pk_bm_page_key(const uint8_t *evt)
     int k = evt[0], down = evt[1] == FW_EV_DOWN, v = (int)editing;
     if (k < 0x40) {
         int row = k / 16, col = k % 16;
-        if (row == 1 && col < BM_NPAD) {        /* a pad, while held */
-            uint16_t b = (uint16_t)(1u << col);
+        if ((row == 1 && col < BM_NPAD) || (row == 3 && col == 11)) {   /* a pad, the fill: while held */
+            uint16_t b = (uint16_t)(1u << (row == 1 ? col : BM_PAD_FILL));
             bm_pads[v] = down ? (uint16_t)(bm_pads[v] | b) : (uint16_t)(bm_pads[v] & ~b);
             mark(v);
             return 1;
@@ -1157,7 +1384,7 @@ int pk_bm_page_key(const uint8_t *evt)
             } else if ((uint32_t)k + 1 == act_key) {
                 if (!act_done) {
                     chr_was[v] = bm_cur[1 + v] & 7;
-                    ask(v, col - 12);
+                    ask(v, col - 12, 0);
                 }
                 act_key = 0;
             }
@@ -1167,13 +1394,23 @@ int pk_bm_page_key(const uint8_t *evt)
             return 1;
         if (row == 0) {                         /* the break */
             bm_cur[0] = (uint8_t)col;
-        } else if (row != 3) {                  /* (row 2, 12-16 and row 3: free) */
-            return 1;
+        } else if (row == 1) {                  /* auto-change: every 1, 2, 4, 8, 16 bars; again: off */
+            int n = col - BM_NPAD + 1;
+            auto_bars[v] = 0;
+            if (auto_n[v] == n) {
+                auto_n[v] = 0;
+                ask(v, A_AUTO_OFF, 0);
+            } else {
+                auto_n[v] = (uint8_t)n;
+            }
+        } else if (row == 2) {                  /* a memory: played; with REC stored, with CLEAR emptied */
+            chr_was[v] = bm_cur[1 + v] & 7;
+            ask(v, fw_key_held(FW_KEY_REC) ? A_STORE : fw_key_held(FW_KEY_CLEAR) ? A_ERASE : A_RECALL, col);
         } else if (col < 8) {                   /* the character: a new pattern in it */
             chr_was[v] = bm_cur[1 + v] & 7;
             bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & ~7) | col);
             mark(v);
-            ask(v, A_NEW);
+            ask(v, A_NEW, 0);
         } else if (col < 10) {                  /* pitch: repitch / keep length */
             bm_cur[1 + v] = (uint8_t)((bm_cur[1 + v] & 7) | (col == 9 ? 8 : 0));
             mark(v);
@@ -1183,6 +1420,8 @@ int pk_bm_page_key(const uint8_t *evt)
         }
         return 1;
     }
+    if (k == FW_KEY_REC || k == FW_KEY_CLEAR)   /* held for the memories: nothing of their own here */
+        return 1;
     if (k == FW_KEY_SHUFFLE) {
         if (down)
             fw_set_mode(FW_MODE_MAIN);
@@ -1210,7 +1449,7 @@ void pk_bm_page_draw(void)
 {
     if (act_key && !act_done && fw_get_tick() - act_at >= UNDO_MS) {
         act_done = 1;
-        ask((int)editing, A_UNDO);
+        ask((int)editing, A_UNDO, 0);
     }
     int v = (int)editing;
     for (int k = 0; k < 0x40; k++) {
@@ -1219,8 +1458,11 @@ void pk_bm_page_draw(void)
             lv = col == (bm_cur[0] & 15) ? LED_ON : (avail >> col & 1 ? LED_DIM : 0);
         else if (row == 1 && col < BM_NPAD)
             lv = bm_pads[v] >> col & 1 ? LED_ON : LED_DIM;
-        else if (row != 3)
-            lv = 0;                             /* free */
+        else if (row == 1)
+            lv = auto_n[v] == col - BM_NPAD + 1 ? LED_ON : LED_DIM;
+        else if (row == 2)
+            lv = mem_bank != bank_now + 1 || !bm_mem[col].ns ? 0
+                 : mem_sel[v] == col + 1 && mem_blk[v] == track_block(v) ? LED_ON : LED_DIM;
         else if (col < 8)
             lv = col == (bm_cur[1 + v] & 7) ? LED_ON : LED_DIM;
         else if (col < 10)
@@ -1230,6 +1472,8 @@ void pk_bm_page_draw(void)
             int c = (bm_cur[0] >> 4) & 3;
             lv = c < 3 ? CUT_LED[c] : ((fw_get_tick() >> 8) & 1 ? LED_ON : 0);
         }
+        else if (col == 11)
+            lv = bm_pads[v] >> BM_PAD_FILL & 1 ? LED_ON : LED_DIM;
         else if (col >= 12)
             lv = (uint32_t)k + 1 == act_key ? LED_ON : LED_DIM;
         fw_set_led(k, (uint8_t)lv);

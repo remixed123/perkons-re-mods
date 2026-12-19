@@ -30,7 +30,8 @@
  * sounding, reverse, freeze (a 1/4-step window looped), half speed, tape stop (to a halt over a
  * beat), gate (1/32 chops), random slices, filter throw (a low-pass falling over a beat), stutter
  * (a 1/32-step window). Pitch: repitch (speed and pitch together) or keep length (two overlapping
- * grains read at the pitch while the break runs at the tempo). */
+ * grains read at the pitch while the break runs at the tempo). The fill (row 4 step 12, while held):
+ * a busy hit on every step in place of the track's, then the break carries on as if it hadn't been. */
 #include <stdint.h>
 #include "fw_m7.h"
 #include "pk_ram.h"                 /* voice-map: PK_ARENA(out) */
@@ -133,6 +134,7 @@ typedef struct {
     int32_t playing, step, first, last, bar;
     int32_t offset;                     /* RUN: a jump's slice - the slice there, until the first step */
     int32_t waiting;                    /* a step that is on: its trigger is coming */
+    int32_t filled;                     /* the fill played this step (its trigger plays nothing) */
     int32_t last_slice;
     float since;                        /* samples since the step began */
     float step_len;                     /* a step, samples (the last four steps' mean) */
@@ -525,6 +527,39 @@ static void step_auto(bm_t *k)
     play_step(k, f, BM_V_PLAIN, 0.0f, -1);
 }
 
+/* the fill (while held): a hit on every step, whatever the track has: snares and kicks, rolled and
+ * reversed, more so towards the next beat */
+static void fill_step(bm_t *k)
+{
+    static const uint8_t EXTRA[6] = {BM_V_ROLL2, BM_V_ROLL2, BM_V_ROLL3, BM_V_ROLL4, BM_V_REVERSE, BM_V_REVROLL};
+    int ns = nsl(), place = k->step & 3, found = 0, s = (int)(rnd(k) % (uint32_t)ns);
+    float r = rndf(k);
+    int ty = place == 0 ? (r < 0.5f ? BM_T_KICK : BM_T_SNARE) : r < 0.45f ? BM_T_SNARE : r < 0.7f ? BM_T_KICK : -1;
+    for (int i = 0; i < ns && ty >= 0; i++)
+        if (BM->type[i] == ty && rnd(k) % (uint32_t)++found == 0)
+            s = i;
+    int kind = rndf(k) < (place >= 2 ? 0.6f : 0.35f) ? EXTRA[rnd(k) % 6u] : BM_V_PLAIN;
+    play_step(k, s, kind, 0.0f, -1);
+}
+
+/* the first step after a fill without a trigger: the break back where it would be (CHOP: silent) */
+static void after_fill(bm_t *k)
+{
+    if (k->algo_j == A_CHOP) {
+        k->roll_left = 0;
+        for (int i = 0; i < 2; i++) {
+            k->pl[i].amp_to = 0.0f;
+            k->pl[i].amp_k = pole(GATE_S);
+        }
+        return;
+    }
+    int ns = nsl(), here = bm_cover(BM->step, ns, k->step), s = wrap_n(here + k->offset, ns);
+    if (BM->step[here] == k->step)
+        step_auto(k);
+    else
+        play_step(k, s, BM_V_PLAIN, 0.0f, BM->step[s] + k->step - BM->step[here]);
+}
+
 /* a new step message: the tempo, then the step's slice (unless its trigger is coming) */
 static void sync_step(bm_t *k)
 {
@@ -537,6 +572,7 @@ static void sync_step(bm_t *k)
         k->playing = 0;
         k->st_step = -1;
         k->waiting = 0;
+        k->filled = 0;
         k->roll_left = 0;
         for (int i = 0; i < 2; i++) {
             k->pl[i].amp_to = 0.0f;
@@ -574,7 +610,13 @@ static void sync_step(bm_t *k)
     }
     set_speed(k);
     k->waiting = (m->flags & BM_STEP_ON) != 0;
-    if (!k->waiting && k->algo_j != A_CHOP)
+    int was = k->filled;
+    k->filled = (int32_t)(k->pads >> BM_PAD_FILL & 1);
+    if (k->filled)
+        fill_step(k);
+    else if (!k->waiting && was)
+        after_fill(k);
+    else if (!k->waiting && k->algo_j != A_CHOP)
         step_auto(k);
 }
 
@@ -589,11 +631,12 @@ static void trigger(cVoice *v)
     sync_step(k);                       /* the step message comes first */
     int kind = bm_vel_kind(k->velocity);
     float extra = (float)((int)(k->note ? k->note : 36) - 36);
-    int s, p2 = k->zone, ns = nsl(), at = -1;
+    int s, p2 = k->zone, ns = nsl(), at = -1, ours = 0;
     step_msg_t *m = &steps_in[k->out];
     if (m->hit_gen != k->hit_seen) {    /* the sequencer's: the step's own PARAM2 */
         k->hit_seen = m->hit_gen;
         p2 = m->hit_p2;
+        ours = 1;
     }
     int zone = bm_p2_zone(p2, ns), here = bm_cover(BM->step, ns, k->playing ? k->step : 0);
     if (zone > 0) {
@@ -611,6 +654,8 @@ static void trigger(cVoice *v)
     if (!k->playing)
         set_speed(k);
     k->waiting = 0;
+    if (ours && k->filled)              /* (the jump counts: the break carries on from it after the fill) */
+        return;
     play_step(k, s, kind, extra, at);
 }
 

@@ -330,6 +330,61 @@ class TestBreakMaker(unittest.TestCase):
         q = len(out) // 4
         self.assertGreater(rms(out[-q:]), 1.5 * rms(out[:q]))
 
+    def test_fill_hits_every_step_then_the_break_carries_on(self):
+        kinds = [KICK, HAT, HAT, HAT, SNARE, HAT, HAT, HAT] * 2
+        e = self.bm.machine((0,), pcm=self.pcm, starts=self.starts, kinds=kinds)
+        self.bm.knobs(e, [MID, GATE_OFF, 0, 0])
+        self.bm.run_bar(e, steps=range(4))
+        self.bm.settings(e, pads=('fill',))
+        n = self.bm.status(e)[1]
+        got = []
+        for s in range(4, 12):
+            self.bm.run_bar(e, steps=[s])
+            got.append(self.bm.status(e)[0])
+        self.assertGreater(self.bm.status(e)[1] - n, 9)                     # rolls: more hits than steps
+        self.assertGreater(sum(kinds[s] != HAT for s in got), 3)
+        self.assertNotEqual(got, list(range(4, 12)))
+        self.bm.settings(e)
+        out, at = self.bm.run_bar(e, steps=range(12, 16))
+        self.assertEqual(self.slices(out, at), [12, 13, 14, 15])
+
+    def test_fill_takes_the_place_of_triggers_but_their_jump_counts(self):
+        e = self.machine()
+        self.bm.knobs(e, [MID, GATE_OFF, 0, 0])
+        self.bm.settings(e, pads=('fill',))
+        self.bm.run_bar(e, steps=[0, 1])
+        self.bm.step(e, 2, on=True)
+        e.audio(64)
+        n = self.bm.status(e)[1]
+        self.bm.step(e, 2, on=True, hit=p2_of_slice(9))                     # step 3 jumps to slice 10
+        self.bm.trig(e)
+        e.audio(64)
+        self.assertEqual(self.bm.status(e)[1], n)                           # the fill's hit stays
+        self.bm.settings(e)
+        out, at = self.bm.run_bar(e, steps=[3, 4])
+        self.assertEqual(self.slices(out, at), [10, 11])
+
+    def test_after_a_fill_a_long_slice_is_back_in_place(self):
+        starts = self.starts[::4]
+        e = self.bm.machine((0,), pcm=self.pcm, starts=starts)              # a slice a beat
+        self.bm.knobs(e, [MID, GATE_OFF, 0, 0])
+        self.bm.run_bar(e, steps=range(4))
+        self.bm.settings(e, pads=('fill',))
+        self.bm.run_bar(e, steps=range(4, 6))
+        self.bm.settings(e)
+        out, at = self.bm.run_bar(e, steps=range(6, 10))
+        self.assertEqual(self.slices(out, at), [6, 7, 8, 9])
+
+    def test_fill_in_chop_ends_silent(self):
+        e = self.machine()
+        self.bm.knobs(e, [MID, GATE_OFF, 0, 0], algo=CHOP)
+        self.bm.settings(e, pads=('fill',))
+        loud, _ = self.bm.run_bar(e, steps=range(4), algo=CHOP)
+        self.assertGreater(rms(loud), 500)
+        self.bm.settings(e)
+        out, at = self.bm.run_bar(e, steps=range(4, 7), algo=CHOP)
+        self.assertLess(rms(out[at[1]:]), 5)
+
     # -- the live generator ---------------------------------------------------------------------
     def test_generate_changes_steps_and_keeps_most_beats(self):
         e = self.machine()

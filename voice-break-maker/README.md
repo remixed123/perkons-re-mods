@@ -9,7 +9,10 @@ hats, and writes new breaks from them at the press of a button, locked to the se
 * **Always in time.** The break runs as a loop that fits the bar at whatever tempo.
 * **11 pads** to mangle it live, while held, on the clock: rolls, reverse, freeze, half speed, tape
   stop, gate, random, filter throw, stutter.
-* **It can keep changing by itself**: in GENERATE the break is a little different each bar.
+* **16 pattern memories** in each bank: keep the breaks you like and switch between them as you play.
+* **It can keep changing by itself**: a new variation of your pattern every 1 to 16 bars, or a little
+  different each bar in GENERATE.
+* **A fill button**: hold it for a busy fill, let go and the break carries on.
 * **Very light on the processor**: about as much as a stock voice.
 
 Based on official Pērkons firmware **1.3.0**. Unofficial; not affiliated with Erica Synths.
@@ -98,17 +101,21 @@ Each voice playing BREAK MAKER has its own configuration page. To open it, **hol
 MAKER step on the engine page for half a second.
 
 The trigger keys still play the voices while the page is open. **SHUFFLE** goes back to the main
-page; **SHIFT**, **KIT** or **MOD** to the engine page.
+page; **SHIFT**, **KIT** or **MOD** to the engine page. **REC** and **CLEAR** only work with the
+memories here: to record, go back to the main page.
 
-![The configuration page: breaks on row 1, pads on row 2, the generator's character, pitch, cut and pattern actions on row 4](docs/configuration-page.png)
+![The configuration page: breaks on row 1, pads and auto-change on row 2, pattern memories on row 3, the generator's character, pitch, cut, fill and pattern actions on row 4](docs/configuration-page.png)
 
 | row | steps | what they do |
 |---|---|---|
 | 1 | 1-16 | **The break**: `BREAKS/1.wav` to `16.wav`. Dim: on the card; bright: the kit's |
 | 2 | 1-11 | **Pads**, while held: roll 1/8, roll 1/16, roll 1/32, reverse, freeze, half speed, tape stop, gate, random, filter throw, stutter |
+| 2 | 12-16 | **[Auto-change](#auto-change)**: a new variation every 1, 2, 4, 8 or 16 bars. Press the lit one to turn it off |
+| 3 | 1-16 | **[Pattern memories](#pattern-memories)**: press to play one, **REC** + press to store, **CLEAR** + press to empty. Dim: stored; bright: the one playing |
 | 4 | 1-8 | **The generator's character**; each press writes a new pattern in it: Straight, Sparse, Boom bap, Halftime, Two-step, Jungle, Fills, Breakcore |
 | 4 | 9-10 | **Pitch**: speed (pitch and speed together, as a sampler) or keep length (pitch without changing the slices' length) |
 | 4 | 11 | **The cut**: each press the next, 16, 8, 4, Mix ([the cut](#the-cut)) |
+| 4 | 12 | **[Fill](#the-fill)**, while held |
 | 4 | 13-16 | **New pattern**, **Keep rhythm**, **Vary**, **Clear** (on release). **Hold** any of them for half a second to [undo](#undo) |
 
 ### The pads
@@ -124,6 +131,12 @@ page; **SHIFT**, **KIT** or **MOD** to the engine page.
 | random | Each step plays a random slice |
 | filter throw | A low-pass filter falls over a beat; let go and it opens |
 | stutter | A 1/32-step piece of where it is, looped: a buzzing stutter |
+
+### The fill
+
+Hold **Fill** (row 4, step 12) while the sequencer runs: from the next step, every step plays a hit,
+mostly snares and kicks, many of them rolled or reversed, a different fill each time. Let go and the
+break carries on where it would have been. Nothing is written, so your pattern stays as it is.
 
 ### The generator
 
@@ -171,20 +184,50 @@ In **RUN** and **GENERATE**, the generator only writes the steps where the break
 differently, so a step that is off isn't silent: the break runs on. In **CHOP** it writes every slice,
 and a character's gaps are silent.
 
-#### Undo
-
-**Hold** New pattern, Keep rhythm, Vary or Clear for half a second to undo the last change. After
-several new patterns in a row, it goes back to the pattern and character you had before the first of
-them, so you can try the characters and still return to where you were.
-
 What it writes is an ordinary Pērkons pattern: you see it on the steps, LAST sets its length, and
 it's saved with the pattern. If a break has no clear kick or snare, the generator places slices
 by their position in the bar instead.
 
+#### Undo
+
+**Hold** New pattern, Keep rhythm, Vary or Clear for half a second to undo the last change. After
+trying several new patterns or memories in a row, it goes back to the pattern and character you had before the first of
+them, so you can try the characters and still return to where you were.
+
+### Pattern memories
+
+Row 3 holds **16 memories for the bank**, the same ones whatever the kit, for every voice running
+BREAK MAKER:
+
+* **REC + press** stores the voice's pattern there, over what it held, with its character.
+* **Press** plays it: it's written into the voice's track at once, in time.
+* **CLEAR + press** empties it.
+
+The Pērkons forgets a pattern you haven't saved when you change to another one, so store the breaks you
+want to keep here, or save the pattern.
+
+A memory keeps the order of the slices, not the break itself, so the same one works on another break,
+and with another cut or ALGO. They're saved on the card straight away (`BANKS/NN/BREAKS.MEM`).
+
+### Auto-change
+
+Row 2, steps 12-16: the pattern changes by itself **every 1, 2, 4, 8 or 16 bars**, as a press on Vary
+would change it. Each voice has its own.
+
+* It always varies **the pattern you had when you turned it on**, so it never wanders off. Choose another
+  character or memory, or edit the steps, and it varies that one from then on.
+* Press the lit step to turn it off: **your pattern comes back**. Going to another pattern of the
+  sequencer drops the variations too, as it does any change you haven't saved.
+* Like a variation you hear? Store it in a memory while it plays.
+* If you save the Pērkons pattern while auto-change is on, it saves the variation playing. Turn it off
+  first to save your own.
+
+It isn't saved with the kit: it's off when the Pērkons starts.
+
 ## Saving
 
 **Saved with the kit:** the break and its cut, and for each voice the generator's character and the pitch
-mode. **Saved with the pattern:** what the generator wrote.
+mode. **Saved with the pattern:** what the generator wrote. **Saved with the bank:** the 16 pattern memories.
 
 ## MIDI and the sequencer
 

@@ -67,9 +67,10 @@ enum { BM_CUT_16, BM_CUT_8, BM_CUT_4, BM_CUT_MIX, BM_NCUT };
 #define BM_SET_LEN          5
 #define BM_SET_KEEP         0x01    /* pitch: keep length (else repitch) */
 
-/* the pads (page row 2, while held) */
+/* the pads (page row 2, while held), and the fill (row 4 step 12, while held) */
 enum { BM_PAD_ROLL8, BM_PAD_ROLL16, BM_PAD_ROLL32, BM_PAD_REVERSE, BM_PAD_FREEZE, BM_PAD_HALF,
-       BM_PAD_TAPESTOP, BM_PAD_GATE, BM_PAD_RANDOM, BM_PAD_FILTER, BM_PAD_STUTTER, BM_NPAD };
+       BM_PAD_TAPESTOP, BM_PAD_GATE, BM_PAD_RANDOM, BM_PAD_FILTER, BM_PAD_STUTTER, BM_PAD_FILL };
+#define BM_NPAD             11      /* on row 2 */
 
 /* the generator's characters (page row 4, 1-8) */
 enum { BM_C_STRAIGHT, BM_C_SPARSE, BM_C_BOOMBAP, BM_C_HALFTIME, BM_C_TWOSTEP, BM_C_JUNGLE, BM_C_FILLS,

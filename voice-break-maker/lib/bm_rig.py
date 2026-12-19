@@ -23,7 +23,7 @@ STATUS = 0xc0                       # bm_t: st_slice, st_count, st_step, st_kind
 KICK, SNARE, HAT, GHOST = range(4)
 VEL = {'plain': 127, 'ghost': 104, 'reverse': 88, 'roll2': 72, 'roll3': 56, 'roll4': 40, 'revroll': 16}
 PADS = ['roll8', 'roll16', 'roll32', 'reverse', 'freeze', 'half', 'tapestop', 'gate', 'random', 'filter',
-        'stutter']
+        'stutter', 'fill']
 
 
 def p2_of_slice(s, n=16):

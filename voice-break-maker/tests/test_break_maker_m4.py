@@ -15,7 +15,7 @@ from bm_rig import (BM_BASE, GHOST, HAT, KICK, MAGIC, SNARE, VEL, drum_break, ma
                     wav)
 
 MAIN, KIT_MODE = 0, 5
-SHIFT, KIT, MOD, SHUFFLE = 0x47, 0x41, 0x43, 0x48
+SHIFT, KIT, MOD, SHUFFLE, REC, CLEAR = 0x47, 0x41, 0x43, 0x48, 0x46, 0x4a
 TUNE, PARAM1, PARAM2, ALGO = 0, 1, 5, 8
 VS_VALUE, VS_BASE, VS_STEP = 0x50, 0x6a, 0x1c
 BLK_LOCKS, LOCK_SIZE = 0x8c, 0x1a
@@ -398,26 +398,6 @@ class TestBreakMakerM4(unittest.TestCase):
         self.apply(r)
         self.assertEqual(r.mode(), MAIN)
 
-    def test_the_free_keys_do_nothing(self):
-        r = self.rig()
-        self.load(r)
-        for s in (3, 6):
-            r.set_step(VOICE, s, velocity=127)
-        self.open_page(r)
-        self.loop(r)
-        self.sent(r, 'break-maker')
-        blk = r.block(VOICE)
-        before = bytes(r.e.uc.mem_read(blk, BLK_LOCKS + 16 * LOCK_SIZE))
-        free = [16 + c for c in range(11, 16)] + [32 + c for c in range(16)] + [48 + 11]
-        leds = self.ui(r)
-        for k in free:
-            self.assertEqual(leds[k // 16][k % 16], 0, k)
-            self.press(r, k)
-        self.loop(r)
-        self.assertEqual(bytes(r.e.uc.mem_read(blk, BLK_LOCKS + 16 * LOCK_SIZE)), before)
-        self.assertEqual(self.sent(r, 'break-maker'), [])
-        self.assertEqual(r.mode(), self.pages['break_maker'])
-
     def test_engine_page_long_press_opens_it_and_shift_goes_back(self):
         r = self.rig()
         self.open_page(r)
@@ -642,6 +622,205 @@ class TestBreakMakerM4(unittest.TestCase):
         self.do(r, 2)
         self.undo(r)
         self.assertEqual(self.track(r), edited)
+
+    # -- the pattern memories -------------------------------------------------------------------------
+    MEM = 'BANKS/00/BREAKS.MEM'
+
+    def mem(self, r, i, key=None):
+        """Memory i pressed (with REC or CLEAR held)."""
+        if key is not None:
+            self.key(r, key, True)
+        self.press(r, 32 + i)
+        self.loop(r)
+        if key is not None:
+            self.key(r, key, False)
+
+    def test_memories_store_play_and_empty(self):
+        for algo in (RUN, CHOP):
+            r = self.ready(algo)
+            self.assertEqual(self.ui(r)[2], [0] * 16)
+            self.mem(r, 3)                      # empty: nothing
+            self.assertEqual(self.lit(r), [])
+            self.do(r, 5)
+            jungle = self.track(r)
+            self.mem(r, 3, REC)
+            self.assertEqual(self.track(r), jungle)
+            self.do(r, 1)
+            sparse = self.track(r)
+            self.mem(r, 9, REC)
+            self.assertEqual([i for i, x in enumerate(self.ui(r)[2]) if x], [3, 9])
+            self.mem(r, 3)
+            self.assertEqual(self.track(r), jungle)
+            leds = self.ui(r)
+            self.assertEqual((leds[2][3], leds[2][9]), (0x80, 0x10))
+            self.assertEqual(leds[3][5], 0x80)                              # its character too
+            self.mem(r, 9)
+            self.assertEqual(self.track(r), sparse)
+            self.mem(r, 3, CLEAR)
+            self.assertEqual([i for i, x in enumerate(self.ui(r)[2]) if x], [9])
+            self.assertEqual(self.track(r), sparse)
+            self.assertEqual(r.mode(), self.pages['break_maker'])
+
+    def test_memories_are_on_the_card_for_the_bank(self):
+        r = self.ready()
+        self.do(r, 5)
+        jungle = self.track(r)
+        self.mem(r, 0, REC)
+        data = bytes(r.e.sd[r.e._norm(self.MEM)])
+        self.assertEqual((data[:4], len(data)), (b'BMM1', 4 + 16 * 18))
+        r2 = self.rig(sd={'BREAKS/1.wav': wav(self.drums), self.MEM: data})
+        self.load(r2)
+        self.open_page(r2)
+        self.mem(r2, 0)
+        self.assertEqual(self.track(r2), jungle)
+        r2.e.call(r2.cave['pk_bm_load_samples'], 1, max_insns=50_000_000)      # bank 2: none
+        self.loop(r2)
+        self.assertEqual(self.ui(r2)[2], [0] * 16)
+        r2.e.call(r2.cave['pk_bm_load_samples'], 0, max_insns=50_000_000)
+        self.loop(r2)
+        self.assertEqual(self.ui(r2)[2][0], 0x10)
+        self.mem(r2, 0, CLEAR)                  # the last one emptied: no file
+        self.assertNotIn(r2.e._norm(self.MEM), r2.e.sd)
+
+    def test_a_bad_memory_file_is_empty(self):
+        for data in (b'', b'BMM1', b'XXXX' + bytes([1]) * 288, b'BMM1' + b'\xff' * 288):
+            r = self.rig(sd={'BREAKS/1.wav': wav(self.drums), self.MEM: data})
+            self.load(r)
+            self.open_page(r)
+            self.assertEqual(self.ui(r)[2], [0] * 16)
+
+    def test_a_memory_plays_with_another_cut(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        self.mem(r, 0, REC)
+        self.press(r, 48 + 10)                  # cut: 8
+        self.loop(r)
+        self.mem(r, 0)
+        n, _ = cut(r)
+        self.assertEqual(n, 8)
+        self.assertTrue(all(0 < p2_zone(p, 8) <= 8 for _, p, _ in self.track(r)))
+
+    def test_undo_after_trying_memories(self):
+        r = self.ready()
+        self.do(r, 5)
+        self.mem(r, 0, REC)
+        self.do(r, 15)                          # Clear, then a step of one's own
+        r.set_step(VOICE, 6, velocity=127)
+        mine = self.track(r)
+        self.mem(r, 0)
+        self.do(r, 7)
+        self.undo(r)
+        self.assertEqual(self.track(r), mine)
+
+    # -- auto-change --------------------------------------------------------------------------------------
+    def bar_of(self, r, steps=16):
+        """Play steps, the main loop after each; the track after it."""
+        for _ in range(steps):
+            r.step()
+            self.loop(r)
+        return self.track(r)
+
+    def auto(self, r, i):
+        self.press(r, 16 + 11 + i)
+        self.loop(r)
+
+    def test_auto_change_each_bar_and_back(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        mine = self.track(r)
+        self.auto(r, 0)                         # every bar
+        self.assertEqual(self.ui(r)[1][11:], [0x80] + [0x10] * 4)
+        r.play()
+        seen = [self.bar_of(r) for _ in range(5)]
+        self.assertEqual(len({tuple(t) for t in seen + [mine]}), 6)
+        for t in seen:                          # always a variation of the first: it never drifts
+            self.assertLessEqual(sum(x[1] != y[1] for x, y in zip(mine, t)), 6)
+        self.auto(r, 0)                         # off: the pattern back
+        self.assertEqual(self.track(r), mine)
+        self.assertEqual(self.ui(r)[1][11:], [0x10] * 5)
+
+    def test_auto_change_waits_its_bars(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        mine = self.track(r)
+        self.auto(r, 1)                         # every 2 bars
+        r.play()
+        self.assertEqual(self.bar_of(r), mine)
+        self.assertEqual(self.bar_of(r, 15), mine)
+        second = self.bar_of(r, 1)              # on the last step of the 2nd
+        self.assertNotEqual(second, mine)
+        self.assertEqual(self.bar_of(r), second)
+
+    def test_auto_change_takes_up_a_new_pattern(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        self.auto(r, 0)
+        r.play()
+        self.bar_of(r)
+        self.do(r, 1)                           # Sparse, while it runs
+        sparse = self.track(r)
+        self.bar_of(r)
+        self.assertNotEqual(self.track(r), sparse)
+        self.auto(r, 0)
+        self.assertEqual(self.track(r), sparse)
+
+    def test_auto_change_leaves_undo_to_the_player(self):
+        r = self.ready(CHOP)
+        r.set_step(VOICE, 6, velocity=127)
+        mine = self.track(r)
+        self.do(r, 5)
+        self.auto(r, 0)
+        r.play()
+        self.bar_of(r)
+        self.do(r, 7)
+        self.auto(r, 0)
+        self.undo(r)
+        self.assertEqual(self.track(r), mine)
+
+    def test_auto_change_leaves_a_saved_pattern_as_it_was(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        mine, first = self.track(r), r.block(VOICE)
+        r.e.call(r.sym.fn['pat_save'], r.sym.g['pat_headers'], 0, 0, max_insns=100_000_000)
+        self.auto(r, 0)
+        r.play()
+        self.bar_of(r)
+        self.assertNotEqual(self.track(r), mine)
+        r.switch_to(3)                          # another pattern
+        self.bar_of(r, 34)
+        self.assertNotEqual(r.block(VOICE), first)
+        self.auto(r, 0)
+        r.switch_to(0)
+        self.bar_of(r, 18)
+        self.assertEqual(r.block(VOICE), first)
+        self.assertEqual(self.track(r), mine)
+
+    def test_auto_change_stops_with_the_engine(self):
+        r = self.ready(CHOP)
+        self.do(r, 5)
+        mine = self.track(r)
+        self.auto(r, 0)
+        r.play()
+        self.bar_of(r)
+        self.assertNotEqual(self.track(r), mine)
+        self.use_engine(r, on=False)
+        self.loop(r)
+        self.assertEqual(self.track(r), mine)
+
+    def test_the_fill_while_held(self):
+        r = self.ready()
+        self.sent(r, 'break-maker')
+        before = self.track(r)
+        self.key(r, 48 + 11, True)
+        self.loop(r)
+        p = self.sent(r, 'break-maker')[-1]
+        self.assertEqual(p[2] | p[3] << 8, 1 << 11)
+        self.assertEqual(self.ui(r)[3][11], 0x80)
+        self.key(r, 48 + 11, False)
+        self.loop(r)
+        p = self.sent(r, 'break-maker')[-1]
+        self.assertEqual(p[2] | p[3] << 8, 0)
+        self.assertEqual(self.track(r), before)
 
 
 if __name__ == '__main__':

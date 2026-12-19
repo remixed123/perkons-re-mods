@@ -16,12 +16,22 @@
         {
           "combo": "STEP",
           "page": "BREAK MAKER",
-          "does": "ROW 1 BREAK; ROW 2 PADS (WHILE HELD); ROW 4 CHARACTER (A NEW PATTERN IN IT), PITCH MODE, CUT, NEW PATTERN, KEEP RHYTHM, VARY, CLEAR"
+          "does": "ROW 1 BREAK; ROW 2 PADS (WHILE HELD), AUTO-CHANGE; ROW 3 PATTERN MEMORIES; ROW 4 CHARACTER (A NEW PATTERN IN IT), PITCH MODE, CUT, FILL (WHILE HELD), NEW PATTERN, KEEP RHYTHM, VARY, CLEAR"
         },
         {
           "combo": "STEP (HOLD 0.5 S)",
           "page": "BREAK MAKER",
           "does": "ON NEW PATTERN, KEEP RHYTHM, VARY OR CLEAR: UNDOES THE LAST ONE"
+        },
+        {
+          "combo": "REC + STEP",
+          "page": "BREAK MAKER",
+          "does": "ROW 3: STORES THE VOICE'S PATTERN IN THAT MEMORY"
+        },
+        {
+          "combo": "CLEAR + STEP",
+          "page": "BREAK MAKER",
+          "does": "ROW 3: EMPTIES THAT MEMORY"
         }
       ]
     }

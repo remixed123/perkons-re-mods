@@ -299,12 +299,22 @@
     {
      "combo": "STEP",
      "page": "BREAK MAKER",
-     "does": "ROW 1 BREAK; ROW 2 PADS (WHILE HELD); ROW 4 CHARACTER (A NEW PATTERN IN IT), PITCH MODE, CUT, NEW PATTERN, KEEP RHYTHM, VARY, CLEAR"
+     "does": "ROW 1 BREAK; ROW 2 PADS (WHILE HELD), AUTO-CHANGE; ROW 3 PATTERN MEMORIES; ROW 4 CHARACTER (A NEW PATTERN IN IT), PITCH MODE, CUT, FILL (WHILE HELD), NEW PATTERN, KEEP RHYTHM, VARY, CLEAR"
     },
     {
      "combo": "STEP (HOLD 0.5 S)",
      "page": "BREAK MAKER",
      "does": "ON NEW PATTERN, KEEP RHYTHM, VARY OR CLEAR: UNDOES THE LAST ONE"
+    },
+    {
+     "combo": "REC + STEP",
+     "page": "BREAK MAKER",
+     "does": "ROW 3: STORES THE VOICE'S PATTERN IN THAT MEMORY"
+    },
+    {
+     "combo": "CLEAR + STEP",
+     "page": "BREAK MAKER",
+     "does": "ROW 3: EMPTIES THAT MEMORY"
     }
    ],
    "memory": {
@@ -317,18 +327,27 @@
        "remixed123/perkons-re-mods:voice-break-maker/src/m7/break_maker.c:.bss.steps_in": 64
       },
       "m7code": {
-       "remixed123/perkons-re-mods:voice-break-maker/src/m7/break_maker.c:code": 5456,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m7/break_maker.c:code": 5828,
        "src/m7/voicemap/voice_map.c:code": 1356,
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/host/pk_host.c:code": 364,
-       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:code": 7866,
+       "src/m4/host/pk_host.c:code": 386,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:code": 9434,
+       "src/m4/voicemap/voice_map_m4.c:code": 740,
        "m4host:gen/pk_host_gen.c:code": 208,
        "m4host:gen/pk_host_chains.c:code": 472
       },
       "main": {
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.cues_ok": 4,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.mem_blk": 16,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.mem_sel": 4,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.mem_dirty": 4,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.mem_bank": 4,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.auto_left": 16,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.auto_due": 4,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.auto_bars": 4,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.auto_n": 4,
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.undo": 96,
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.rng": 4,
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.chr_was": 4,
@@ -359,6 +378,9 @@
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.bm_cur": 8,
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.kit_ok": 8,
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.bm_kit_rec": 512
+      },
+      "store": {
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.pk_axi": 640
       }
      },
      "takeovers": {
