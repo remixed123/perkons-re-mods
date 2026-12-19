@@ -43,3 +43,4 @@ with all four voices: the unit behaves as the factory firmware.
   and each group's RATE, WAVE, MOD LVL and SYNC), and they come back when that pattern
   plays (queued, chained, chosen or after a bank load). A pattern saved with one LFO puts
   every voice back on the main LFO. Kits save and load the main LFO as usual.
+* The MIDI tracks of [eight-lanes](../eight-lanes/) have no LFO.

@@ -28,7 +28,7 @@
     "v1.3.0": {
      "ram": {
       "m4code": {
-       "remixed123/perkons-re-mods:engine-shortcut/src/m4/engine_shortcut.c:code": 201,
+       "remixed123/perkons-re-mods:engine-shortcut/src/m4/engine_shortcut.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 316
       },
       "main": {
@@ -99,8 +99,8 @@
        "m7host:gen/pk7_host_chains.c:code": 316
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 740,
-       "remixed123/perkons-re-mods:fx-sidechain/src/m4/sidechain_m4.c:code": 1071,
+       "remixed123/perkons-re-mods:fx-sidechain/src/m4/sidechain_m4.c:code": 1070,
+       "src/m4/voicemap/voice_map_m4.c:code": 741,
        "m4host:gen/pk_host_gen.c:code": 208,
        "m4host:gen/pk_host_chains.c:code": 424
       },
@@ -154,13 +154,13 @@
        "remixed123/perkons-re-mods:voice-3-oh/src/m7/three_oh.c:.bss.bpm": 4
       },
       "m7code": {
-       "src/m7/voicemap/voice_map.c:code": 1356,
        "remixed123/perkons-re-mods:voice-3-oh/src/m7/three_oh.c:code": 7744,
+       "src/m7/voicemap/voice_map.c:code": 1356,
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 900,
-       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:code": 5799,
+       "remixed123/perkons-re-mods:voice-3-oh/src/m4/three_oh_m4.c:code": 5796,
+       "src/m4/voicemap/voice_map_m4.c:code": 899,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 368
       },
@@ -230,16 +230,17 @@
        "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:.bss.patch": 64,
        "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:.bss.sound": 16,
        "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:.bss.waiting": 4,
-       "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:.bss.settings": 16
+       "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:.bss.settings": 16,
+       "src/m7/voicemap/voice_map.c:.bss.pending": 7
       },
       "m7code": {
-       "src/m7/voicemap/voice_map.c:code": 1356,
        "remixed123/perkons-re-mods:voice-akords/src/m7/akords.c:code": 16972,
+       "src/m7/voicemap/voice_map.c:code": 1356,
        "m7host:gen/pk7_host_gen.c:code": 108
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 900,
-       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:code": 10511,
+       "remixed123/perkons-re-mods:voice-akords/src/m4/akords_m4.c:code": 10508,
+       "src/m4/voicemap/voice_map_m4.c:code": 899,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 420
       },
@@ -308,13 +309,13 @@
        "remixed123/perkons-re-mods:voice-kick-lab/src/m7/kick_lab.c:.bss.sets": 24
       },
       "m7code": {
-       "src/m7/voicemap/voice_map.c:code": 1356,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m7/kick_lab.c:code": 10684,
+       "src/m7/voicemap/voice_map.c:code": 1356,
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 892,
        "remixed123/perkons-re-mods:voice-kick-lab/src/m4/kick_lab_m4.c:code": 2087,
+       "src/m4/voicemap/voice_map_m4.c:code": 892,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 368
       },
@@ -395,13 +396,13 @@
        "remixed123/perkons-re-mods:voice-synth-lab/src/m7/synth_lab.c:.bss.bpm": 4
       },
       "m7code": {
-       "src/m7/voicemap/voice_map.c:code": 1356,
        "remixed123/perkons-re-mods:voice-synth-lab/src/m7/synth_lab.c:code": 23556,
+       "src/m7/voicemap/voice_map.c:code": 1356,
        "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "src/m4/voicemap/voice_map_m4.c:code": 900,
-       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:code": 10971,
+       "remixed123/perkons-re-mods:voice-synth-lab/src/m4/synth_lab_m4.c:code": 10970,
+       "src/m4/voicemap/voice_map_m4.c:code": 901,
        "m4host:gen/pk_host_gen.c:code": 200,
        "m4host:gen/pk_host_chains.c:code": 524
       },
