@@ -127,7 +127,8 @@ Each voice playing BREAK MAKER has its own configuration page. To open it, eithe
 
 * **Hold** the voice's BREAK MAKER step on the engine page for half a second, or
 * on the main page, **hold one or more steps** of a BREAK MAKER track and press **SHUFFLE**: the
-  page then works on those steps (their slice and step type).
+  page then works on those steps (their slice and step type). With MIDI SEQUENCER installed, this
+  works while the grid shows tracks 1-4, not tracks 5-8.
 
 The trigger keys still play the voices while the page is open. **SHUFFLE** goes back to the main
 page; **SHIFT**, **KIT** or **MOD** to the engine page.

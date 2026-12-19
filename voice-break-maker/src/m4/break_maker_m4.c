@@ -48,6 +48,7 @@ enum { A_NEW, A_RHYTHM, A_VARY, A_CLEAR, A_UNDO };      /* row 4, 13-16; held: u
 enum { L_IDLE, L_SETTLE, L_DATA };
 
 extern uint8_t pk_vm_settings_voice;
+extern uint8_t pk_el_page __attribute__((weak));    /* eight-lanes: 1 = the main page shows lanes 5-8 */
 
 /* (every variable whole words, word-aligned: the M4 host clears its RAM a word at a time) */
 static uint8_t bm_kit_rec[NKITS][8] WORDS;         /* each kit's record (NREC used) */
@@ -1104,6 +1105,8 @@ void pk_bm_main_loop(void)
 static int held_ours(uint32_t m[2])
 {
     m[0] = m[1] = 0;
+    if (&pk_el_page && pk_el_page)      /* the steps held are the lanes' */
+        return 0;
     for (int k = 0; k < 64; k++)
         if (fw_key_held(k) && ours(k / 16))
             m[k >> 5] |= 1u << (k & 31);

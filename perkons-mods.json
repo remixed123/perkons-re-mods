@@ -321,10 +321,16 @@
        "remixed123/perkons-re-mods:voice-break-maker/src/m7/break_maker.c:.bss.steps_in": 64
       },
       "m7code": {
-       "remixed123/perkons-re-mods:voice-break-maker/src/m7/break_maker.c:code": 5604
+       "remixed123/perkons-re-mods:voice-break-maker/src/m7/break_maker.c:code": 5604,
+       "src/m7/voicemap/voice_map.c:code": 1356,
+       "m7host:gen/pk7_host_gen.c:code": 60
       },
       "m4code": {
-       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:code": 8208
+       "src/m4/host/pk_host.c:code": 364,
+       "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:code": 8223,
+       "src/m4/voicemap/voice_map_m4.c:code": 741,
+       "m4host:gen/pk_host_gen.c:code": 208,
+       "m4host:gen/pk_host_chains.c:code": 476
       },
       "main": {
        "remixed123/perkons-re-mods:voice-break-maker/src/m4/break_maker_m4.c:.bss.swallow_shuffle": 4,

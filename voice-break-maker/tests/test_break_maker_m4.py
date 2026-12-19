@@ -15,7 +15,7 @@ from bm_rig import (BM_BASE, GHOST, HAT, KICK, MAGIC, SNARE, VEL, drum_break, ma
                     wav)
 
 MAIN, KIT_MODE = 0, 5
-SHIFT, KIT, MOD, SHUFFLE = 0x47, 0x41, 0x43, 0x48
+SHIFT, PATTERN, KIT, MOD, SHUFFLE = 0x47, 0x40, 0x41, 0x43, 0x48
 TUNE, PARAM1, PARAM2, ALGO = 0, 1, 5, 8
 VS_VALUE, VS_BASE, VS_STEP = 0x50, 0x6a, 0x1c
 BLK_LOCKS, LOCK_SIZE = 0x8c, 0x1a
@@ -24,8 +24,14 @@ VOICE = 1                                   # the voice running BREAK MAKER
 _image = {}
 
 
-def image():
-    if not _image:
+def image(extra=()):
+    if extra:                               # with other mods: (image, M4 symbols)
+        if extra not in _image:
+            img, p = build_patched(Image.load(require_image('v1.3.0')),
+                                   ['voice_map', 'voice_break_maker:5', *extra], tempfile.mkdtemp())
+            _image[extra] = (img, p.cave_symbols['m4host'], image()[2])
+        return _image[extra]
+    if 'x' not in _image:
         img, p = build_patched(Image.load(require_image('v1.3.0')), ['voice_map', 'voice_break_maker:5'],
                                tempfile.mkdtemp())
         names = sorted(['break-maker', 'break-maker-step', 'voice-map'])
@@ -65,8 +71,8 @@ class TestBreakMakerM4(unittest.TestCase):
         cls.drums, cls.kinds, cls.hits = drum_break(offset=200)
         cls.tones, cls.starts = make_break(bpm=175.0)
 
-    def rig(self, sd=None, engine=True):
-        img, cave, self.msg = image()
+    def rig(self, sd=None, engine=True, extra=()):
+        img, cave, self.msg = image(extra)
         if sd is None:
             sd = {'BREAKS/1.wav': wav(self.drums)}
         sd.setdefault('BANKS/00/KITS/00.KIT', b'')
@@ -412,6 +418,25 @@ class TestBreakMakerM4(unittest.TestCase):
         self.press(r, SHUFFLE)
         self.apply(r)
         self.assertEqual(r.mode(), MAIN)
+
+    def test_steps_held_on_the_midi_sequencers_page_are_not_ours(self):
+        r = self.rig(extra=('eight_lanes',))
+        self.load(r)
+        r.set_step(VOICE, 3, velocity=127)
+        self.open_page(r, steps=(3,))       # tracks 1-4 shown: as without eight-lanes
+        self.press(r, SHUFFLE)
+        self.apply(r)
+        self.key(r, SHIFT, True)            # SHIFT + PATTERN: tracks 5-8
+        self.press(r, PATTERN)
+        self.key(r, SHIFT, False)
+        self.assertEqual(r.e.r8(r.cave['pk_el_page']), 1)
+        r.held.add(16 * VOICE + 3)
+        self.key(r, SHUFFLE, True)
+        self.apply(r)
+        self.assertNotEqual(r.mode(), self.pages['break_maker'])
+        self.key(r, SHUFFLE, False)
+        r.held.discard(16 * VOICE + 3)
+        self.assertEqual(self.vel(r, 3), 127)
 
     def test_engine_page_long_press_opens_it_and_shift_goes_back(self):
         r = self.rig()
